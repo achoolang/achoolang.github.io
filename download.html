@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download ACHOO</title>
+<meta name="description" content="Download ACHOO, the programming language made of sneezes, for Windows, Mac and Linux.">
+<style>
+  :root {
+    --desk: #100f17;
+    --face: #c0c0c0;
+    --light: #ffffff;
+    --shadow: #808080;
+    --dark: #000000;
+    --title1: #000080;
+    --title2: #1084d0;
+    --ui: Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Geneva, Arial, sans-serif;
+    --mono: "Courier New", Courier, monospace;
+    --h-piece: #b9e7c4;
+    --h-letter: #c9cbf6;
+    --h-bless: #f3e09d;
+    --h-sorry: #f5b8b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); }
+  body { font: 14px/1.45 var(--ui); color: #000; padding-bottom: 44px; min-height: 100vh; }
+  a { color: #0000ee; }
+  a:visited { color: #551a8b; }
+
+  .raised, button, select, .tab, .win {
+    background: var(--face);
+    border: 0;
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf;
+  }
+  .sunken, textarea, input, .editor-wrap, .listview {
+    border: 0;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+
+  header { text-align: center; padding: 30px 16px 6px; color: #fff; }
+  h1 { font: bold 30px/1.1 var(--ui); margin: 0 0 4px; letter-spacing: .5px; cursor: pointer; text-shadow: 2px 2px 0 #000080; }
+  .tagline { margin: 0 0 16px; color: #c9c6d8; font-style: italic; }
+  nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .tab {
+    color: #000 !important; text-decoration: none; padding: 6px 14px; font: 14px var(--ui); display: inline-block;
+  }
+  .tab.active, .tab:active {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 7px 13px 5px 15px; font-weight: bold;
+  }
+
+  main { width: 100%; max-width: 1000px; margin: 0 auto; padding: 0 12px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .win { padding: 3px; margin: 18px 0; }
+  .titlebar {
+    background: linear-gradient(90deg, var(--title1), var(--title2)); color: #fff; font-weight: bold;
+    padding: 3px 3px 3px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    user-select: none; min-height: 22px;
+  }
+  .titlebar .title { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .titlebar .icon { width: 16px; height: 16px; flex: none; }
+  .tb-btns { display: flex; gap: 2px; flex: none; }
+  .tb-btns button {
+    width: 18px; height: 16px; min-width: 0; padding: 0; display: grid; place-items: center; font: bold 11px/1 var(--ui);
+  }
+  .tb-btns button:active:not(:disabled) { padding: 1px 0 0 1px; }
+  .win[hidden] { display: none; }
+  .win.max { position: fixed; inset: 0 0 36px 0; margin: 0; z-index: 15; overflow: auto; }
+  .win.max .editor { height: calc(100vh - 250px); }
+  .win.max .output { max-height: calc(100vh - 140px); }
+  .win.max .listview { max-height: calc(100vh - 110px); }
+  .win.max textarea.plain { height: calc(100vh - 190px); }
+  .win-body { padding: 10px 8px 8px; }
+
+  button, select {
+    font: 14px var(--ui); color: #000; padding: 5px 14px; min-width: 76px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 0;
+  }
+  button:active:not(:disabled) {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 6px 13px 4px 15px;
+  }
+  button:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+  button[hidden] { display: none; }
+  button:disabled { color: var(--shadow); text-shadow: 1px 1px var(--light); cursor: default; }
+  button.default { outline: 1px solid #000; outline-offset: -1px; font-weight: bold; }
+  button svg { width: 12px; height: 12px; }
+  select {
+    appearance: none; -webkit-appearance: none; padding: 4px 30px 4px 8px; background: #fff; text-align: left; justify-content: flex-start;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+    background-image: linear-gradient(var(--face), var(--face));
+    background-size: 18px calc(100% - 4px); background-position: right 2px center; background-repeat: no-repeat;
+  }
+  .select-wrap { position: relative; display: inline-block; }
+  .select-wrap::after {
+    content: ""; position: absolute; right: 7px; top: 50%; margin-top: -2px;
+    border: 4px solid transparent; border-top: 5px solid #000; pointer-events: none;
+  }
+  input { background: #fff; padding: 5px 8px; font: 14px var(--mono); width: 100%; border-radius: 0; color: #000; }
+  input:focus, textarea:focus, select:focus { outline: none; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .toolbar .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 8px 0 2px; }
+  .fields label u { text-decoration: underline; }
+  .statusbar { display: flex; gap: 2px; margin-top: 6px; font-size: 13px; }
+  .statusbar > span {
+    padding: 2px 8px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .statusbar > span.fit { flex: none; }
+  #dot { font: bold 13px var(--mono); }
+
+  .editor-wrap { background: #fff; padding: 4px; }
+  .editor { position: relative; height: 300px; }
+  .editor pre, .editor textarea {
+    position: absolute; inset: 0; margin: 0; padding: 4px 6px; border: 0; box-shadow: none;
+    font: 15px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
+    overflow-y: auto; overflow-x: hidden; tab-size: 4; letter-spacing: 0;
+  }
+  .editor pre { color: #000; pointer-events: none; }
+  .editor textarea { background: transparent; color: transparent; caret-color: #000; resize: none; }
+  .editor textarea::selection { background: rgba(0, 0, 128, .35); color: transparent; }
+  .t-piece { background: var(--h-piece); }
+  .t-letter { background: var(--h-letter); }
+  .t-bless { background: var(--h-bless); }
+  .t-sorry { background: var(--h-sorry); }
+  .t-bad { background: #ff9a9a; text-decoration: wavy underline #c00000; }
+
+  .dos { background: #000; color: #c0c0c0; padding: 8px 10px; }
+  .output { font: 16px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 420px; min-height: 60px; overflow: auto; }
+  .output .prompt { color: #c0c0c0; }
+  .output .err { color: #ff5555; }
+  .output .in { color: #ffff55; }
+  .output .dim { color: #55ffff; font-size: 14px; }
+  .images { display: flex; gap: 14px; flex-wrap: wrap; }
+  .images:not(:empty) { margin-top: 10px; }
+  .images figure { margin: 0; }
+  .images img { max-width: 100%; display: block; border: 1px solid #808080; }
+  .images figcaption { font-size: 13px; color: #c0c0c0; margin-top: 3px; }
+  .images figcaption a { color: #55ffff; }
+
+  .page { background: #fff; padding: 6px 22px 16px; max-height: none; }
+  .page h2 { font: bold 20px var(--ui); margin: 20px 0 6px; color: #000080; }
+  .page p, .page li, .page dd { color: #000; }
+  .page code { font: 14px var(--mono); background: #eee; padding: 0 4px; }
+  .page li { margin: 4px 0; }
+  .page dt { font-weight: bold; margin-top: 8px; }
+  .page dd { margin: 2px 0 0 26px; }
+  .legend { display: grid; gap: 10px; margin: 10px 0; }
+  .legend div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: baseline; }
+  .legend .sw { font: 14px var(--mono); padding: 1px 5px; justify-self: start; }
+  .listview { background: #fff; overflow: auto; max-height: 65vh; padding: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    text-align: left; font: 14px var(--ui); padding: 3px 8px; position: sticky; top: 0; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow);
+  }
+  td { padding: 3px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f2f2f2; }
+  td.os { color: #444; font-family: var(--mono); width: 1%; }
+  td.sn { font-family: var(--mono); word-break: break-all; }
+  tr.section td { background: #dcdcdc !important; padding: 6px 8px; font-size: 13px; }
+  tr.section td span { color: #333; }
+  td.pc { font-family: var(--mono); white-space: pre; font-weight: bold; }
+  .conv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .conv-grid .win { margin: 0; }
+  textarea.plain {
+    width: 100%; height: 300px; background: #fff; color: #000; resize: vertical; padding: 6px 8px; border-radius: 0;
+    font: 14px/1.6 var(--mono); white-space: pre; tab-size: 4; display: block;
+  }
+  textarea.plain.wrap { white-space: pre-wrap; word-break: break-all; }
+  .msg { font-size: 13px; }
+  .msg.bad { color: #c00000; }
+
+  .dialog .win-body { display: flex; gap: 12px; align-items: flex-start; }
+  .info {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #000080;
+    color: #000080; font: bold italic 20px/28px Georgia, serif; text-align: center;
+  }
+
+  footer { text-align: center; color: #8f8ca0; font-size: 13px; padding: 4px 16px 18px; }
+  footer p { margin: 4px 0; }
+  footer a { color: #8ab4ff; }
+  footer a:visited { color: #c9a0ff; }
+
+  .taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 36px; z-index: 20; display: flex; align-items: center; gap: 4px; padding: 3px;
+    background: var(--face); box-shadow: inset 0 1px #dfdfdf, inset 0 2px var(--light);
+  }
+  .start { font-weight: bold; min-width: 0; padding: 3px 8px; gap: 5px; }
+  .start svg { width: 18px; height: 16px; }
+  .task-sep { width: 2px; align-self: stretch; margin: 2px 2px; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--light); }
+  .tasks { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+  .task.minimized { font-weight: normal; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf; }
+  .task { min-width: 0; max-width: 220px; flex: 1 1 160px; justify-content: flex-start; padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    background: repeating-conic-gradient(#c0c0c0 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+  }
+  .tray {
+    margin-left: auto; padding: 4px 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; white-space: nowrap;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .toast {
+    position: fixed; right: 10px; bottom: 44px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 30;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 6px 10px; font: 13px var(--ui);
+  }
+  .toast.show { opacity: 1; transform: none; }
+
+  @media (max-width: 760px) {
+    header { padding-top: 20px; }
+    h1 { font-size: 24px; }
+    .tab { padding: 5px 9px; font-size: 13px; }
+    .tab.active { padding: 6px 8px 4px 10px; }
+    .conv-grid { grid-template-columns: 1fr; }
+    .editor { height: 240px; }
+    .editor pre, .editor textarea { font-size: 14px; }
+    textarea.plain { height: 220px; }
+    .legend div { grid-template-columns: 1fr; gap: 2px; }
+    .page { padding: 4px 14px 14px; }
+    #taskButton { display: none; }
+  }
+  .t-reply { background: #ffd6a8; }
+  .t-comment { color: #707070; font-style: italic; }
+  .menubar { display: flex; gap: 2px; margin: -4px 0 6px; }
+  .menu { position: relative; }
+  .menu-title { min-width: 0; padding: 2px 8px; box-shadow: none; background: transparent; gap: 0; }
+  .menu-title[aria-expanded="true"], .menu-title:active:not(:disabled) {
+    box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--light); padding: 3px 7px 1px 9px;
+  }
+  .menu-list {
+    position: absolute; left: 0; top: 100%; z-index: 25; min-width: 190px; padding: 3px; display: flex; flex-direction: column;
+    background: var(--face); box-shadow: inset -1px -1px var(--dark), inset 1px 1px #dfdfdf, inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+  }
+  .menu-list[hidden] { display: none; }
+  .menu-list button span:first-child { white-space: pre; }
+  .menu-list button {
+    background: transparent; box-shadow: none; justify-content: space-between; gap: 24px; padding: 4px 10px 4px 20px; min-width: 0; text-align: left;
+  }
+  .menu-list button:hover, .menu-list button:focus-visible { background: var(--title1); color: #fff; outline: none; }
+  .menu-list button:active:not(:disabled) { box-shadow: none; padding: 4px 10px 4px 20px; }
+  .menu-list .keys { color: inherit; opacity: .85; }
+  .tip {
+    position: fixed; z-index: 40; pointer-events: none; max-width: 340px;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 3px 7px; font: 13px var(--ui);
+  }
+  .tip[hidden] { display: none; }
+  .tip code { font: 13px var(--mono); }
+  .tray-button { min-width: 0; padding: 0; width: 20px; height: 18px; background: transparent; box-shadow: none; }
+  .tray-button svg { width: 16px; height: 16px; }
+  .tray-button:active:not(:disabled) { padding: 1px 0 0 1px; box-shadow: none; }
+
+  main.docs { max-width: 1180px; display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
+  .toc { position: sticky; top: 12px; margin: 18px 0; }
+  .toc ol { list-style: none; margin: 0; padding: 4px; background: #fff; }
+  .toc li a { display: block; padding: 3px 6px; color: #000; text-decoration: none; font-size: 13px; }
+  .toc li a:hover, .toc li a.here { background: var(--title1); color: #fff; }
+  .doc { background: #fff; padding: 6px 26px 22px; line-height: 1.6; font-size: 15px; }
+  .doc h2 { font: bold 22px var(--ui); color: #000080; margin: 30px 0 8px; padding-top: 6px; border-top: 1px solid #d0d0d0; scroll-margin-top: 10px; }
+  .doc h2:first-child { border-top: 0; margin-top: 14px; }
+  .doc h3 { font: bold 17px var(--ui); margin: 20px 0 6px; }
+  .doc h4 { font: bold 15px var(--ui); margin: 16px 0 6px; }
+  .doc p, .doc li { color: #000; }
+  .doc li { margin: 3px 0; }
+  .doc code { font: 14px var(--mono); background: #eeeeee; padding: 0 4px; word-break: break-all; }
+  .doc pre.python {
+    background: #000; color: #c0c0c0; padding: 8px 10px; font: 14px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 8px 0;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+  .center { text-align: center; }
+  .sample { margin: 10px 0; }
+  .sample-label { font: bold 12px var(--ui); color: #444; margin-bottom: 2px; }
+  pre.sneezes {
+    margin: 0; padding: 8px 10px; background: #fff; font: 14px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+  .doc .listview { max-height: none; margin: 8px 0 12px; }
+  .doc table td { font-size: 14px; }
+  .doc table td span[class^="t-"] { font-family: var(--mono); padding: 0 3px; word-break: break-all; }
+  table.counting td.count { width: 70px; text-align: center; font-weight: bold; color: #000080; }
+  .quiz { margin: 22px 0 18px; }
+  .quiz .titlebar { background: linear-gradient(90deg, #006400, #2e9e4a); }
+  .quiz fieldset { border: 0; margin: 0 0 12px; padding: 0; }
+  .quiz legend { font-weight: bold; padding: 0; margin-bottom: 4px; }
+  .quiz label { display: flex; gap: 8px; align-items: baseline; padding: 2px 4px; cursor: pointer; }
+  .quiz input[type=radio] { width: auto; flex: none; margin: 0; padding: 0; box-shadow: none; background: none; accent-color: #000080; }
+  .quiz label.right { background: #c8f0c8; }
+  .quiz label.wrong { background: #f8c8c8; }
+  .quiz .why { margin: 4px 0 0 4px; font-size: 13px; color: #202020; background: #ffffe1; border: 1px solid #000; padding: 4px 8px; }
+  .quiz .why[hidden] { display: none; }
+  .quiz-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .score { font-weight: bold; }
+  @media (max-width: 860px) {
+    main.docs { grid-template-columns: 1fr; gap: 0; }
+    .toc { position: static; }
+    .doc { padding: 4px 14px 18px; }
+  }
+
+  main.single { max-width: 860px; display: block; }
+  .download-box { display: flex; gap: 18px; align-items: center; margin: 14px 0 8px; padding: 12px; background: #f4f4f4; border: 1px solid #c0c0c0; }
+  .download-box img { flex: none; image-rendering: auto; }
+  .doc h2.flat { border-top: 0; margin: 0 0 4px; padding: 0; }
+  .download-box p { margin: 4px 0; }
+  .big-button {
+    display: inline-block; padding: 6px 16px; color: #000 !important; text-decoration: none; font-weight: bold; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf;
+    outline: 1px solid #000; outline-offset: -1px;
+  }
+  .big-button:active { box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow); }
+  .size { color: #555; font-size: 13px; margin-left: 6px; }
+  @media (max-width: 560px) { .download-box { flex-direction: column; text-align: center; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><a href="index.html" style="color:inherit;text-decoration:none">Download ACHOO</a></h1>
+  <p class="tagline">Get ACHOO on your computer. Bless you.</p>
+  <nav>
+    <a class="tab" href="index.html">Interpreter</a>
+    <a class="tab" href="index.html#sneezes">Sneeze table</a>
+    <a class="tab" href="index.html#convert">Convert Python</a>
+    <a class="tab" href="docs.html">Docs</a>
+    <a class="tab active" href="download.html"><b>Download</b></a>
+  </nav>
+</header>
+
+<main class="docs single">
+  <div class="win">
+    <div class="titlebar"><span class="title">Download ACHOO</span></div>
+    <div class="win-body"><div class="sunken doc">
+<div class="download-box">
+  <img src="data:image/png;base64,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" width="64" height="64" alt="The ACHOO file icon">
+  <div>
+    <h2 class="flat">ACHOO 5 for Windows</h2>
+    <p>The installer, the interpreter and the .ach file icon. Needs Python 3.10 or newer.</p>
+    <p><i>Why are you installing this? Do you just want to torment yourself?</i></p>
+    <p><a class="big-button" href="ACHOO.zip" download>Download ACHOO.zip</a> <span class="size">39 KB</span></p>
+  </div>
+</div>
+
+<h2>Installing on Windows</h2>
+<ol>
+  <li>Install <a href="https://www.python.org/downloads/">Python</a> 3.10 or newer if you don't have it. Tick <b>Add python.exe to PATH</b> during the install.</li>
+  <li>Download <code>ACHOO.zip</code> and extract it. Don't run the installer from inside the zip.</li>
+  <li>Double-click <code>install.bat</code>. You don't need administrator rights.</li>
+  <li>Done. Double-click any <code>.ach</code> file to run it.</li>
+</ol>
+<p>After installing:</p>
+<ul>
+  <li><code>.ach</code> files get the ACHOO icon and run when you double-click them</li>
+  <li>right-click in a folder, then <b>New</b>, then <b>ACHOO Program</b> to start a new one</li>
+  <li>right-click a <code>.ach</code> file, then <b>Edit</b> to open it in Notepad</li>
+  <li>type <code>achoo yourfile.ach</code> in a new terminal window</li>
+</ul>
+<p>If the icon doesn't change straight away, Windows is still showing old cached icons. Signing out and back in fixes it.</p>
+
+<h3>Updating and uninstalling</h3>
+<p>Run <code>install.bat</code> again. It asks whether you want to <b>R</b>einstall, which also updates you to the version in the zip,
+or <b>U</b>ninstall. Uninstalling removes ACHOO but leaves your <code>.ach</code> files alone.</p>
+
+<h3>What's in the zip</h3>
+<div class="listview"><table>
+  <thead><tr><th>File</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td><code>install.bat</code></td><td>the installer, which also updates and uninstalls</td></tr>
+    <tr><td><code>achoo.py</code></td><td>the ACHOO interpreter</td></tr>
+    <tr><td><code>achoo-icon.ico</code></td><td>the icon for <code>.ach</code> files</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Mac and Linux</h2>
+<p>There's no installer, but the interpreter works the same. Download <code>achoo.py</code> and run it with Python 3.10 or newer.</p>
+<p><a class="big-button" href="achoo.py" download>Download achoo.py</a> <span class="size">11 KB</span></p>
+<pre class="python">python3 achoo.py program.ach
+python3 achoo.py --sneezify program.py &gt; program.ach
+python3 achoo.py --python program.ach</pre>
+<p>The first runs a program, the second turns Python into sneezes, and the third shows the Python hidden in a file.</p>
+
+<h2>Example programs</h2>
+<p>Download any of these, then double-click it or run it with <code>achoo</code>.</p>
+<div class="listview"><table>
+  <thead><tr><th>File</th><th>What it does</th><th>Size</th></tr></thead>
+  <tbody><tr><td><a href="examples/hello_world.ach" download>hello_world.ach</a></td><td>prints Hello, World!</td><td>1 KB</td></tr><tr><td><a href="examples/sneezing_patient.ach" download>sneezing_patient.ach</a></td><td>asks your name and sneezes at you</td><td>3 KB</td></tr><tr><td><a href="examples/fizzbuzz.ach" download>fizzbuzz.ach</a></td><td>the classic counting game</td><td>1 KB</td></tr><tr><td><a href="examples/guess_the_number.ach" download>guess_the_number.ach</a></td><td>guess a number from 1 to 100</td><td>3 KB</td></tr><tr><td><a href="examples/calculator.ach" download>calculator.ach</a></td><td>type sums like 6*7 and it answers</td><td>8 KB</td></tr><tr><td><a href="examples/mandelbrot.ach" download>mandelbrot.ach</a></td><td>draws the Mandelbrot set in text</td><td>3 KB</td></tr><tr><td><a href="examples/raytracer.ach" download>raytracer.ach</a></td><td>renders a 3D picture to render.png</td><td>68 KB</td></tr></tbody>
+</table></div>
+
+<h2>No download needed</h2>
+<p>The <a href="index.html">interpreter on this site</a> runs ACHOO right in your browser, and the <a href="docs.html">docs</a> teach you how to write it.</p>
+</div></div>
+  </div>
+</main>
+
+<footer>
+  <p>ACHOO! (sorry..) is inspired by <a href="https://brainfuck.net" target="_blank" rel="noopener">brainfuck</a>, <a href="https://esolangs.org/wiki/Ook!" target="_blank" rel="noopener">Ook!</a>, <a href="https://esolangs.org/wiki/INTERCAL" target="_blank" rel="noopener">INTERCAL</a>, <a href="https://esolangs.org/wiki/LOLCODE" target="_blank" rel="noopener">LOLCODE</a>, <a href="https://esolangs.org/wiki/Chef" target="_blank" rel="noopener">Chef</a>, <a href="https://esolangs.org/wiki/ArnoldC" target="_blank" rel="noopener">ArnoldC</a> and <a href="https://www.python.org" target="_blank" rel="noopener">Python</a></p>
+</footer>
+</body>
+</html>
