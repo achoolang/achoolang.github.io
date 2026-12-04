@@ -2303,6 +2303,19 @@ let suggestionList = [];
 let suggestionIndex = 0;
 let suggestionStart = 0;
 
+function spellOut(text) {
+  const space = PIECE_SUGGESTION.get(" ").word;
+  return [...text].map((character) => (character === " " ? space : spelled(character.codePointAt(0)))).join(" ");
+}
+function spellingStart(value, caret) {
+  const lineStart = value.lastIndexOf("\n", caret - 1) + 1;
+  const opening = value.lastIndexOf("(", caret - 1);
+  if (opening < lineStart || value.slice(opening, caret).includes(")")) return -1;
+  if (opening > lineStart && !/\s/.test(value[opening - 1])) return -1;
+  if (value.slice(lineStart, opening).split(/\s+/).includes("sniff")) return -1;
+  return opening;
+}
+
 function caretPoint() {
   const code = $("code");
   const mirror = $("caretMirror");
@@ -2347,6 +2360,15 @@ function updateSuggestions() {
     return;
   }
   const lineStart = code.value.lastIndexOf("\n", caret - 1) + 1;
+  const opening = spellingStart(code.value, caret);
+  if (opening !== -1 && caret - opening > 1) {
+    const text = code.value.slice(opening + 1, caret);
+    suggestionList = [{ word: spellOut(text), hint: `spells "${text}" in binary, or type ) to do it now`, kind: "t-letter" }];
+    suggestionIndex = 0;
+    suggestionStart = opening;
+    showSuggestions();
+    return;
+  }
   const before = code.value.slice(lineStart, caret);
   const prefix = before.slice(before.search(/\S*$/));
   const earlierWords = before.slice(0, before.length - prefix.length).split(/\s+/);
@@ -2361,6 +2383,9 @@ function updateSuggestions() {
   }
   suggestionIndex = 0;
   suggestionStart = caret - prefix.length;
+  showSuggestions();
+}
+function showSuggestions() {
   renderSuggestions();
   const box = $("suggest");
   box.hidden = false;
@@ -2400,9 +2425,23 @@ $("code").addEventListener("keydown", (event) => {
     hideSuggestions();
   }
 });
+function finishSpelling() {
+  const code = $("code");
+  const caret = code.selectionStart;
+  const opening = spellingStart(code.value, caret - 1);
+  if (opening === -1 || caret - 1 - opening < 1) return false;
+  const text = code.value.slice(opening + 1, caret - 1);
+  const next = code.value[caret];
+  code.setRangeText(spellOut(text) + (next && /\s/.test(next) ? "" : " "), opening, caret, "end");
+  hideSuggestions();
+  highlight();
+  return true;
+}
 $("code").addEventListener("input", (event) => {
+  if (event.data === ")" && finishSpelling()) return;
   if (event.inputType && event.inputType.startsWith("insert") && event.data !== " ") updateSuggestions();
   else if (event.inputType === "deleteContentBackward" && !$("suggest").hidden) updateSuggestions();
+  else if (event.data === " " && spellingStart($("code").value, $("code").selectionStart) !== -1) updateSuggestions();
   else hideSuggestions();
 });
 $("code").addEventListener("blur", hideSuggestions);
