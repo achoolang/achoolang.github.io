@@ -2425,6 +2425,56 @@ $("code").addEventListener("keydown", (event) => {
     hideSuggestions();
   }
 });
+const PIECES_BY_LENGTH = SNEEZE_TABLE.map(([word, piece]) => [piece, word]).sort((first, second) => second[0].length - first[0].length);
+
+function encodePython(line) {
+  const words = [];
+  let index = 0;
+  while (index < line.length) {
+    const match = PIECES_BY_LENGTH.find(([piece]) => line.startsWith(piece, index));
+    if (match) {
+      words.push(match[1]);
+      index += match[0].length;
+    } else {
+      const point = line.codePointAt(index);
+      words.push(spelled(point));
+      index += String.fromCodePoint(point).length;
+    }
+  }
+  return words.join(" ");
+}
+function isSneeze(word) {
+  return MEANINGS.has(word) || SPELLED.test(word);
+}
+function translateLine() {
+  const code = $("code");
+  const caret = code.selectionStart;
+  if (code.value.slice(caret - 2, caret) !== "  ") return false;
+  const lineStart = code.value.lastIndexOf("\n", caret - 1) + 1;
+  const line = code.value.slice(lineStart, caret - 2);
+  const said = line.trim().split(/\s+/).join(" ").toLowerCase();
+  if (!line.trim() || said === "bless you" || said === "sorry everyone") return false;
+  let offset = 0;
+  for (const part of line.split(/(\s+)/)) {
+    if (!part || /^\s+$/.test(part)) {
+      offset += part.length;
+      continue;
+    }
+    if (part === "sniff") return false;
+    if (!isSneeze(part)) break;
+    offset += part.length;
+  }
+  if (offset >= line.length) return false;
+  const leadingSneezes = line.slice(0, offset);
+  const python = leadingSneezes.trim() ? line.slice(offset).replace(/^\s+/, "") : line;
+  const sneezes = encodePython(python.replace(/\s+$/, ""));
+  const replaceFrom = leadingSneezes.trim() ? lineStart + offset : lineStart;
+  code.setRangeText((leadingSneezes.trim() && !/\s$/.test(leadingSneezes) ? " " : "") + sneezes, replaceFrom, caret, "end");
+  hideSuggestions();
+  highlight();
+  toast("translated to ACHOO. bless you.");
+  return true;
+}
 function finishSpelling() {
   const code = $("code");
   const caret = code.selectionStart;
@@ -2439,6 +2489,7 @@ function finishSpelling() {
 }
 $("code").addEventListener("input", (event) => {
   if (event.data === ")" && finishSpelling()) return;
+  if (event.data === " " && translateLine()) return;
   if (event.inputType && event.inputType.startsWith("insert") && event.data !== " ") updateSuggestions();
   else if (event.inputType === "deleteContentBackward" && !$("suggest").hidden) updateSuggestions();
   else if (event.data === " " && spellingStart($("code").value, $("code").selectionStart) !== -1) updateSuggestions();
