@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACHOO Interpreter</title>
+<meta name="description" content="Run ACHOO, the programming language made of sneezes, in your browser.">
+<style>
+  :root {
+    --desk: #100f17;
+    --face: #c0c0c0;
+    --light: #ffffff;
+    --shadow: #808080;
+    --dark: #000000;
+    --title1: #000080;
+    --title2: #1084d0;
+    --ui: Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Geneva, Arial, sans-serif;
+    --mono: "Courier New", Courier, monospace;
+    --h-piece: #b9e7c4;
+    --h-letter: #c9cbf6;
+    --h-bless: #f3e09d;
+    --h-sorry: #f5b8b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); }
+  body { font: 14px/1.45 var(--ui); color: #000; padding-bottom: 44px; min-height: 100vh; }
+  a { color: #0000ee; }
+  a:visited { color: #551a8b; }
+
+  .raised, button, select, .tab, .win {
+    background: var(--face);
+    border: 0;
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf;
+  }
+  .sunken, textarea, input, .editor-wrap, .listview {
+    border: 0;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+
+  header { text-align: center; padding: 30px 16px 6px; color: #fff; }
+  h1 { font: bold 30px/1.1 var(--ui); margin: 0 0 4px; letter-spacing: .5px; cursor: pointer; text-shadow: 2px 2px 0 #000080; }
+  .tagline { margin: 0 0 16px; color: #c9c6d8; font-style: italic; }
+  nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .tab {
+    color: #000 !important; text-decoration: none; padding: 6px 14px; font: 14px var(--ui); display: inline-block;
+  }
+  .tab.active, .tab:active {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 7px 13px 5px 15px; font-weight: bold;
+  }
+
+  main { width: 100%; max-width: 1000px; margin: 0 auto; padding: 0 12px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .win { padding: 3px; margin: 18px 0; }
+  .titlebar {
+    background: linear-gradient(90deg, var(--title1), var(--title2)); color: #fff; font-weight: bold;
+    padding: 3px 3px 3px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    user-select: none; min-height: 22px;
+  }
+  .titlebar .title { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .titlebar .icon { width: 16px; height: 16px; flex: none; }
+  .tb-btns { display: flex; gap: 2px; flex: none; }
+  .tb-btns button {
+    width: 18px; height: 16px; min-width: 0; padding: 0; display: grid; place-items: center; font: bold 11px/1 var(--ui);
+  }
+  .tb-btns button:active:not(:disabled) { padding: 1px 0 0 1px; }
+  .win[hidden] { display: none; }
+  .win.max { position: fixed; inset: 0 0 36px 0; margin: 0; z-index: 15; overflow: auto; }
+  .win.max .editor { height: calc(100vh - 250px); }
+  .win.max .output { max-height: calc(100vh - 140px); }
+  .win.max .listview { max-height: calc(100vh - 110px); }
+  .win.max textarea.plain { height: calc(100vh - 190px); }
+  .win-body { padding: 10px 8px 8px; }
+
+  button, select {
+    font: 14px var(--ui); color: #000; padding: 5px 14px; min-width: 76px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 0;
+  }
+  button:active:not(:disabled) {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 6px 13px 4px 15px;
+  }
+  button:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+  button[hidden] { display: none; }
+  button:disabled { color: var(--shadow); text-shadow: 1px 1px var(--light); cursor: default; }
+  button.default { outline: 1px solid #000; outline-offset: -1px; font-weight: bold; }
+  button svg { width: 12px; height: 12px; }
+  select {
+    appearance: none; -webkit-appearance: none; padding: 4px 30px 4px 8px; background: #fff; text-align: left; justify-content: flex-start;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+    background-image: linear-gradient(var(--face), var(--face));
+    background-size: 18px calc(100% - 4px); background-position: right 2px center; background-repeat: no-repeat;
+  }
+  .select-wrap { position: relative; display: inline-block; }
+  .select-wrap::after {
+    content: ""; position: absolute; right: 7px; top: 50%; margin-top: -2px;
+    border: 4px solid transparent; border-top: 5px solid #000; pointer-events: none;
+  }
+  input { background: #fff; padding: 5px 8px; font: 14px var(--mono); width: 100%; border-radius: 0; color: #000; }
+  input:focus, textarea:focus, select:focus { outline: none; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .toolbar .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 8px 0 2px; }
+  .fields label u { text-decoration: underline; }
+  .statusbar { display: flex; gap: 2px; margin-top: 6px; font-size: 13px; }
+  .statusbar > span {
+    padding: 2px 8px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .statusbar > span.fit { flex: none; }
+  #dot { font: bold 13px var(--mono); }
+
+  .editor-wrap { background: #fff; padding: 4px; }
+  .editor { position: relative; height: 300px; }
+  .editor pre, .editor textarea {
+    position: absolute; inset: 0; margin: 0; padding: 4px 6px; border: 0; box-shadow: none;
+    font: 15px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
+    overflow-y: auto; overflow-x: hidden; tab-size: 4; letter-spacing: 0;
+  }
+  .editor pre { color: #000; pointer-events: none; }
+  .editor textarea { background: transparent; color: transparent; caret-color: #000; resize: none; }
+  .editor textarea::selection { background: rgba(0, 0, 128, .35); color: transparent; }
+  .t-piece { background: var(--h-piece); }
+  .t-letter { background: var(--h-letter); }
+  .t-bless { background: var(--h-bless); }
+  .t-sorry { background: var(--h-sorry); }
+  .t-bad { background: #ff9a9a; text-decoration: wavy underline #c00000; }
+
+  .dos { background: #000; color: #c0c0c0; padding: 8px 10px; }
+  .output { font: 16px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 420px; min-height: 60px; overflow: auto; }
+  .output .prompt { color: #c0c0c0; }
+  .output .err { color: #ff5555; }
+  .output .in { color: #ffff55; }
+  .output .dim { color: #55ffff; font-size: 14px; }
+  .images { display: flex; gap: 14px; flex-wrap: wrap; }
+  .images:not(:empty) { margin-top: 10px; }
+  .images figure { margin: 0; }
+  .images img { max-width: 100%; display: block; border: 1px solid #808080; }
+  .images figcaption { font-size: 13px; color: #c0c0c0; margin-top: 3px; }
+  .images figcaption a { color: #55ffff; }
+
+  .page { background: #fff; padding: 6px 22px 16px; max-height: none; }
+  .page h2 { font: bold 20px var(--ui); margin: 20px 0 6px; color: #000080; }
+  .page p, .page li, .page dd { color: #000; }
+  .page code { font: 14px var(--mono); background: #eee; padding: 0 4px; }
+  .page li { margin: 4px 0; }
+  .page dt { font-weight: bold; margin-top: 8px; }
+  .page dd { margin: 2px 0 0 26px; }
+  .legend { display: grid; gap: 10px; margin: 10px 0; }
+  .legend div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: baseline; }
+  .legend .sw { font: 14px var(--mono); padding: 1px 5px; justify-self: start; }
+  .listview { background: #fff; overflow: auto; max-height: 65vh; padding: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    text-align: left; font: 14px var(--ui); padding: 3px 8px; position: sticky; top: 0; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow);
+  }
+  td { padding: 3px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f2f2f2; }
+  td.os { color: #444; font-family: var(--mono); width: 1%; }
+  td.sn { font-family: var(--mono); word-break: break-all; }
+  tr.section td { background: #dcdcdc !important; padding: 6px 8px; font-size: 13px; }
+  tr.section td span { color: #333; }
+  td.pc { font-family: var(--mono); white-space: pre; font-weight: bold; }
+  .conv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .conv-grid .win { margin: 0; }
+  textarea.plain {
+    width: 100%; height: 300px; background: #fff; color: #000; resize: vertical; padding: 6px 8px; border-radius: 0;
+    font: 14px/1.6 var(--mono); white-space: pre; tab-size: 4; display: block;
+  }
+  textarea.plain.wrap { white-space: pre-wrap; word-break: break-all; }
+  .msg { font-size: 13px; }
+  .msg.bad { color: #c00000; }
+
+  .dialog .win-body { display: flex; gap: 12px; align-items: flex-start; }
+  .info {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #000080;
+    color: #000080; font: bold italic 20px/28px Georgia, serif; text-align: center;
+  }
+
+  footer { text-align: center; color: #8f8ca0; font-size: 13px; padding: 4px 16px 18px; }
+  footer p { margin: 4px 0; }
+  footer a { color: #8ab4ff; }
+  footer a:visited { color: #c9a0ff; }
+
+  .taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 36px; z-index: 20; display: flex; align-items: center; gap: 4px; padding: 3px;
+    background: var(--face); box-shadow: inset 0 1px #dfdfdf, inset 0 2px var(--light);
+  }
+  .start { font-weight: bold; min-width: 0; padding: 3px 8px; gap: 5px; }
+  .start svg { width: 18px; height: 16px; }
+  .task-sep { width: 2px; align-self: stretch; margin: 2px 2px; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--light); }
+  .tasks { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+  .task.minimized { font-weight: normal; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf; }
+  .task { min-width: 0; max-width: 220px; flex: 1 1 160px; justify-content: flex-start; padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    background: repeating-conic-gradient(#c0c0c0 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+  }
+  .tray {
+    margin-left: auto; padding: 4px 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; white-space: nowrap;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .toast {
+    position: fixed; right: 10px; bottom: 44px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 30;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 6px 10px; font: 13px var(--ui);
+  }
+  .toast.show { opacity: 1; transform: none; }
+
+  @media (max-width: 760px) {
+    header { padding-top: 20px; }
+    h1 { font-size: 24px; }
+    .tab { padding: 5px 9px; font-size: 13px; }
+    .tab.active { padding: 6px 8px 4px 10px; }
+    .conv-grid { grid-template-columns: 1fr; }
+    .editor { height: 240px; }
+    .editor pre, .editor textarea { font-size: 14px; }
+    textarea.plain { height: 220px; }
+    .legend div { grid-template-columns: 1fr; gap: 2px; }
+    .page { padding: 4px 14px 14px; }
+    #taskButton { display: none; }
+  }
+  .t-reply { background: #ffd6a8; }
+  .t-comment { color: #707070; font-style: italic; }
+  .menubar { display: flex; gap: 2px; margin: -4px 0 6px; }
+  .menu { position: relative; }
+  .menu-title { min-width: 0; padding: 2px 8px; box-shadow: none; background: transparent; gap: 0; }
+  .menu-title[aria-expanded="true"], .menu-title:active:not(:disabled) {
+    box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--light); padding: 3px 7px 1px 9px;
+  }
+  .menu-list {
+    position: absolute; left: 0; top: 100%; z-index: 25; min-width: 190px; padding: 3px; display: flex; flex-direction: column;
+    background: var(--face); box-shadow: inset -1px -1px var(--dark), inset 1px 1px #dfdfdf, inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+  }
+  .menu-list[hidden] { display: none; }
+  .menu-list button span:first-child { white-space: pre; }
+  .menu-list button {
+    background: transparent; box-shadow: none; justify-content: space-between; gap: 24px; padding: 4px 10px 4px 20px; min-width: 0; text-align: left;
+  }
+  .menu-list button:hover, .menu-list button:focus-visible { background: var(--title1); color: #fff; outline: none; }
+  .menu-list button:active:not(:disabled) { box-shadow: none; padding: 4px 10px 4px 20px; }
+  .menu-list .keys { color: inherit; opacity: .85; }
+  .tip {
+    position: fixed; z-index: 40; pointer-events: none; max-width: 340px;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 3px 7px; font: 13px var(--ui);
+  }
+  .tip[hidden] { display: none; }
+  .tip code { font: 13px var(--mono); }
+  .tray-button { min-width: 0; padding: 0; width: 20px; height: 18px; background: transparent; box-shadow: none; }
+  .tray-button svg { width: 16px; height: 16px; }
+  .tray-button:active:not(:disabled) { padding: 1px 0 0 1px; box-shadow: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 title="bless you">ACHOO Interpreter</h1>
+  <p class="tagline">ACHOO is a programming language made of sneezes. Bless you.</p>
+  <nav>
+    <a class="tab" href="#" data-view="run">Interpreter</a>
+    <a class="tab" href="#learn" data-view="learn">Learn ACHOO</a>
+    <a class="tab" href="#sneezes" data-view="sneezes">Sneeze table</a>
+    <a class="tab" href="#convert" data-view="convert">Convert Python</a>
+    <a class="tab" href="docs.html">Docs</a>
+  </nav>
+</header>
+
+<main>
+
+<div class="win dialog">
+  <div class="titlebar"><span class="title">What's New</span><span class="tb-btns"><button class="tb-close" aria-label="Close">×</button></span></div>
+  <div class="win-body">
+    <div class="info">i</div>
+    <div><b>NEW!</b> ACHOO 5 is out! No more 82-o sneezes: the most used code now has reply words like <code>gesundheit</code>
+      and <code>tissue</code>, and the rest uses sneezes from around the world with never more than 9 o's.
+      Point at any sneeze to see what it means, or pick <b>Mandelbrot</b> from the examples and press Run.</div>
+  </div>
+</div>
+
+<section class="view" id="view-run">
+  <div class="win">
+    <div class="titlebar">
+      <span class="title">
+        <svg class="icon" viewBox="0 0 16 16"><rect x="2" y="1" width="12" height="14" fill="#fff" stroke="#000"/><path d="M4 5h8M4 8h8M4 11h6" stroke="#000080"/></svg>
+        <span id="winTitle">program.ach - ACHOO Interpreter</span>
+      </span>
+      <span class="tb-btns"><button class="tb-min" aria-label="Minimize">_</button><button class="tb-max" aria-label="Maximize">□</button></span>
+    </div>
+    <div class="win-body">
+      <div class="menubar">
+        <div class="menu">
+          <button class="menu-title" id="fileMenuButton" accesskey="f" aria-haspopup="true" aria-expanded="false"><u>F</u>ile</button>
+          <div class="menu-list" id="fileMenu" role="menu" hidden>
+            <button role="menuitem" data-action="new"><span><u>N</u>ew</span></button>
+            <button role="menuitem" data-action="open"><span><u>O</u>pen...</span><span class="keys">Ctrl+O</span></button>
+            <button role="menuitem" data-action="save"><span><u>S</u>ave</span><span class="keys">Ctrl+S</span></button>
+            <button role="menuitem" data-action="saveAs"><span>Save <u>A</u>s...</span></button>
+          </div>
+        </div>
+        <input type="file" id="openInput" accept=".ach,.achoo,text/plain" hidden>
+      </div>
+      <div class="editor-wrap">
+        <div class="editor">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="ACHOO program"></textarea>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="group">
+          <button id="share" title="Copy a link to this program">Share</button>
+          <span class="select-wrap"><select id="example" aria-label="Examples">
+            <option value="" disabled>Examples</option>
+            <option value="hello_world">Hello World</option>
+            <option value="patient">Sneezing patient</option>
+            <option value="fizzbuzz">FizzBuzz</option>
+            <option value="guess">Guess the number</option>
+            <option value="calculator">Calculator</option>
+            <option value="mandelbrot">Mandelbrot</option>
+            <option value="raytracer">Ray tracer</option>
+            <option value="broken">Forgot to bless</option>
+          </select></span>
+        </div>
+        <div class="group">
+          <button id="stop" hidden>Stop</button>
+          <button id="debug" disabled title="Show the Python hidden in the sneezes">Debug</button>
+          <button id="run" class="default" disabled>Run</button>
+        </div>
+      </div>
+      <div class="fields">
+        <label for="args"><u>A</u>rguments:</label><input id="args" accesskey="a" placeholder="optional, like 240 135 render.png 1">
+        <label for="stdin"><u>I</u>nput():</label><input id="stdin" accesskey="i" placeholder="answers for input(), split with |">
+      </div>
+      <div class="statusbar">
+        <span class="fit" id="count"></span>
+        <span><b id="dot">[WAIT]</b> <span id="status">waking up the interpreter...</span></span>
+      </div>
+      <div class="statusbar">
+        <span id="meaning">Point at a sneeze, or click on one, to see what it means.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="titlebar">
+      <span class="title">
+        <svg class="icon" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" fill="#000" stroke="#c0c0c0"/><path d="M3 6l3 2-3 2M7 11h4" stroke="#c0c0c0" fill="none"/></svg>
+        Sneeze Prompt - Output
+      </span>
+      <span class="tb-btns"><button class="tb-min" aria-label="Minimize">_</button><button class="tb-max" aria-label="Maximize">□</button></span>
+    </div>
+    <div class="win-body">
+      <div class="sunken dos">
+        <pre class="output" id="output"></pre>
+        <div class="images" id="images"></div>
+      </div>
+      <div class="statusbar"><span id="timer">ready</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-learn">
+  <div class="win">
+    <div class="titlebar">
+      <span class="title">
+        <svg class="icon" viewBox="0 0 16 16"><path d="M2 2h5c1 0 1 1 1 1v11s0-1-1-1H2zM14 2H9c-1 0-1 1-1 1v11s0-1 1-1h5z" fill="#ffff80" stroke="#000"/></svg>
+        Learn ACHOO - Help
+      </span>
+      <span class="tb-btns"><button class="tb-min" aria-label="Minimize">_</button><button class="tb-max" aria-label="Maximize">□</button></span>
+    </div>
+    <div class="win-body">
+      <div class="sunken page">
+  <p><b>New to ACHOO?</b> The <a href="docs.html">full docs</a> explain everything step by step, with quizzes.</p>
+  <h2>What is ACHOO?</h2>
+  <p>ACHOO is a programming language made of sneezes and the things people say back. No brackets, no colons, no quotes.
+    Under the hood the sneezes turn into Python, so ACHOO can do everything Python can: classes, files and the
+    whole standard library. A 3D ray tracer written in ACHOO draws the same picture, byte for byte, as the Python original.</p>
+
+  <h2>Sneezes</h2>
+  <p>There are three kinds of words, two manners and comments. The interpreter colours them like this:</p>
+  <div class="legend">
+    <div><span class="sw t-reply">gesundheit</span><span>A reply word: the most used code gets something you'd say to a sneezer. <code>gesundheit</code> is <code>print</code>, <code>tissue</code> is <code>return</code>, <code>salud</code> is <code>if</code>.</span></div>
+    <div><span class="sw t-piece">atchooo</span><span>A world sneeze: <code>achoo</code>, <code>atchoo</code>, <code>ahchoo</code>, <code>hachoo</code>, <code>hatchoo</code>, <code>aitchoo</code>, <code>atishoo</code> or <code>kerchoo</code>. The spelling picks a group and the o's pick the item, never more than 9.</span></div>
+    <div><span class="sw t-letter">achOooOooo</span><span>A spelled sneeze: one letter in binary, o&nbsp;=&nbsp;0 and O&nbsp;=&nbsp;1. <code>OooOooo</code> is 1001000, the letter <code>H</code>.</span></div>
+    <div><span class="sw t-bless">bless you</span><span>A line that blesses the interpreter. It needs one after every 7 statements.</span></div>
+    <div><span class="sw t-sorry">sorry everyone</span><span>The apology at the end of every program.</span></div>
+    <div><span class="sw t-comment">sniff like this</span><span>A comment. Everything after <code>sniff</code> on that line can be normal words, and ACHOO ignores it.</span></div>
+  </div>
+  <p>Point at any word in the interpreter to see what it means, or look it up in the <a href="#sneezes">sneeze table</a>.</p>
+
+  <h2>Rules</h2>
+  <ol>
+    <li><strong>Only sneezes and replies.</strong> Any other word crashes the program.</li>
+    <li><strong>Bless you.</strong> After every 7 statements there must be a <code>bless you</code> line. Forget it and it crashes. Bless too early and it crashes too.</li>
+    <li><strong>Say sorry.</strong> The last line must be <code>sorry everyone</code>.</li>
+    <li><strong>One line of sneezes is one line of code.</strong> Even indentation is a sneeze: <code>achoo</code> is 4 spaces.</li>
+    <li><strong>Never more than 9 o's.</strong> Sneeze any harder and the interpreter gives up.</li>
+    <li><strong>sniff starts a comment.</strong> The rest of that line can be normal words. Convert Python turns <code>#</code> comments into <code>sniff</code> comments.</li>
+    <li><strong>Files end in <code>.ach</code></strong>, otherwise they aren't tissues. ACHOO files can import other ACHOO files.</li>
+  </ol>
+
+  <h2>Error messages</h2>
+  <ul>
+    <li><code>SneezeError: 'hello' is not a sneeze</code></li>
+    <li><code>SneezeError: 12 o's? nobody sneezes that hard</code></li>
+    <li><code>SneezeError: 'kerchoooo' doesn't mean anything yet</code></li>
+    <li><code>SneezeError: nobody blessed me</code></li>
+    <li><code>SneezeError: you sneezed on everyone and never apologised</code></li>
+    <li><code>SneezeError: that file isn't a tissue. use .ach</code></li>
+    <li><code>Your program caught a TypeError. achoo.</code></li>
+  </ul>
+
+  <h2>FAQ</h2>
+  <dl>
+    <dt>Is it a real programming language?</dt>
+    <dd>Yes! It runs real programs. It turns your sneezes into Python first, so anything Python can do, ACHOO can do too.</dd>
+    <dt>Can I write it by hand?</dt>
+    <dd>It's much easier since ACHOO 5, but the letters are still binary. Writing Python and using <a href="#convert">Convert Python</a> is quickest.</dd>
+    <dt>Why does it want me to say bless you?</dt>
+    <dd>It's polite.</dd>
+    <dt>Is it useful?</dt>
+    <dd>No. Well, technically yes. But no.</dd>
+  </dl>
+
+  <h2>Run it on your computer</h2>
+  <p>ACHOO needs Python 3.10 or newer.</p>
+  <p><code>python3 achoo.py program.ach</code> runs a program<br>
+     <code>python3 achoo.py --sneezify prog.py</code> turns Python into achoos<br>
+     <code>python3 achoo.py --python prog.ach</code> shows the Python inside</p>
+  <p><button id="dlInterp">Download achoo.py</button></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-sneezes">
+  <div class="win">
+    <div class="titlebar">
+      <span class="title">
+        <svg class="icon" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" fill="#fff" stroke="#000"/><path d="M1 6h14M1 10h14M6 2v12" stroke="#000"/></svg>
+        Sneeze table
+      </span>
+      <span class="tb-btns"><button class="tb-min" aria-label="Minimize">_</button><button class="tb-max" aria-label="Maximize">□</button></span>
+    </div>
+    <div class="win-body">
+      <div class="listview">
+        <table>
+          <thead><tr><th>No.</th><th>Sneeze</th><th>Means</th></tr></thead>
+          <tbody id="table"></tbody>
+        </table>
+      </div>
+      <div class="statusbar"><span>Any other character, like é or ł, is spelled the same binary way from its character code.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-convert">
+  <div class="win">
+    <div class="titlebar">
+      <span class="title">
+        <svg class="icon" viewBox="0 0 16 16"><path d="M2 5h9l-3-3M14 11H5l3 3" stroke="#fff" fill="none" stroke-width="1.5"/></svg>
+        Convert Python
+      </span>
+      <span class="tb-btns"><button class="tb-min" aria-label="Minimize">_</button><button class="tb-max" aria-label="Maximize">□</button></span>
+    </div>
+    <div class="win-body">
+      <div class="conv-grid">
+        <div>
+          <div style="margin:0 0 4px"><b>Python</b> <span class="msg" id="pyCount"></span></div>
+          <textarea class="plain" id="pySrc" spellcheck="false" aria-label="Python code">def greet(name):
+    return f"Hello, {name}!"
+
+for who in ["World", "everyone", "Claude"]:
+    print(greet(who))
+</textarea>
+        </div>
+        <div>
+          <div style="margin:0 0 4px"><b>ACHOO</b> <span class="msg" id="acCount"></span></div>
+          <textarea class="plain wrap" id="acSrc" spellcheck="false" aria-label="ACHOO code"></textarea>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="group">
+          <button id="sneezify" class="default" disabled>Python → ACHOO</button>
+          <button id="unsneezify" disabled>ACHOO → Python</button>
+        </div>
+        <div class="group">
+          <button id="copyAc">Copy</button>
+          <button id="sendToPg">Open in interpreter</button>
+        </div>
+      </div>
+      <div class="statusbar"><span class="msg" id="convMsg">Ready</span></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p><b>sorry everyone</b></p>
+  <p>ACHOO! (sorry..) is inspired by <a href="https://brainfuck.net" target="_blank" rel="noopener">brainfuck</a>, <a href="https://esolangs.org/wiki/Ook!" target="_blank" rel="noopener">Ook!</a>, <a href="https://esolangs.org/wiki/INTERCAL" target="_blank" rel="noopener">INTERCAL</a>, <a href="https://esolangs.org/wiki/LOLCODE" target="_blank" rel="noopener">LOLCODE</a>, <a href="https://esolangs.org/wiki/Chef" target="_blank" rel="noopener">Chef</a>, <a href="https://esolangs.org/wiki/ArnoldC" target="_blank" rel="noopener">ArnoldC</a> and <a href="https://www.python.org" target="_blank" rel="noopener">Python</a></p>
+</footer>
+
+<div class="taskbar">
+  <button class="start" id="startButton" title="Back to the interpreter">
+    <svg viewBox="0 0 18 16"><rect x="2" y="7" width="14" height="8" fill="#e8e8f8" stroke="#000"/><path d="M6 7c0-3 1.5-5 3-6 1.5 1 3 3 3 6" fill="#fff" stroke="#000"/><path d="M4 10h10" stroke="#2d6fcf"/></svg>
+    Start
+  </button>
+  <span class="task-sep"></span>
+  <span class="tasks" id="tasks"><button class="task" id="taskButton">ACHOO Interpreter</button></span>
+  <span class="tray">
+    <button class="tray-button" id="mute" aria-label="Mute sounds" title="Mute sounds">
+      <svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#000"/><path id="soundWaves" d="M11 5.5c1 1.5 1 3.5 0 5M13 4c2 2.5 2 5.5 0 8" stroke="#000" fill="none"/><path id="soundCross" d="M11 6l4 4M15 6l-4 4" stroke="#c00000" stroke-width="1.5"/></svg>
+    </button>
+    <span id="clock"></span>
+  </span>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="tip" id="tip" hidden></div>
+<script type="application/json" id="sneeze-table">[["acho", " ", false], ["achoo", "    ", false], ["achooo", "(", false], ["achoooo", ")", false], ["achooooo", ".", false], ["achoooooo", ",", false], ["achooooooo", ":", false], ["achoooooooo", "=", false], ["achooooooooo", "\"", false], ["atcho", "'", false], ["hanky", "self", true], ["cough", "def", true], ["tissue", "return", true], ["salud", "if", true], ["sante", "else", true], ["salute", "elif", true], ["zdrowie", "for", true], ["atchoo", "in", false], ["prosit", "while", true], ["sniffle", "import", true], ["atchooo", "from", false], ["fever", "class", true], ["gesundheit", "print", true], ["atchoooo", "__init__", false], ["snot", "None", true], ["healthy", "True", true], ["sick", "False", true], ["atchooooo", "and", false], ["atchoooooo", "or", false], ["atchooooooo", "not", false], ["atchoooooooo", "is", false], ["atchooooooooo", "try", false], ["ahcho", "except", false], ["ahchoo", "finally", false], ["ahchooo", "with", false], ["ahchoooo", "as", false], ["ahchooooo", "lambda", false], ["ahchoooooo", "yield", false], ["ahchooooooo", "pass", false], ["ahchoooooooo", "break", false], ["ahchooooooooo", "continue", false], ["hacho", "raise", false], ["hachoo", "global", false], ["hachooo", "nonlocal", false], ["hachoooo", "del", false], ["hachooooo", "assert", false], ["hachoooooo", "async", false], ["hachooooooo", "await", false], ["hachoooooooo", "[", false], ["hachooooooooo", "]", false], ["hatcho", "{", false], ["hatchoo", "}", false], ["hatchooo", "+", false], ["hatchoooo", "-", false], ["hatchooooo", "*", false], ["hatchoooooo", "/", false], ["hatchooooooo", "%", false], ["hatchoooooooo", "==", false], ["hatchooooooooo", "!=", false], ["aitcho", "<", false], ["aitchoo", ">", false], ["aitchooo", "<=", false], ["aitchoooo", ">=", false], ["aitchooooo", "+=", false], ["aitchoooooo", "-=", false], ["aitchooooooo", "->", false], ["aitchoooooooo", "**", false], ["aitchooooooooo", "//", false], ["atisho", "#", false], ["atishoo", "@", false], ["atishooo", "_", false], ["atishoooo", "__name__", false], ["atishooooo", "__main__", false], ["atishoooooo", "range", false], ["atishooooooo", "len", false], ["atishoooooooo", "input", false], ["atishooooooooo", "str", false], ["kercho", "int", false], ["kerchoo", "\\", false], ["kerchooo", "match", false], ["kerchoooo", "case", false], ["kerchooooo", "f", false]]</script>
+<script type="text/plain" id="sneeze-sound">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yVWOozxMKSI6ULlDi7tq4NITqA0KRERjgmIU2H5uNCkLDQrHBMQlk0lSqjeVsVitTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+3LEwYPVFZ5eRL0+gAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==</script>
+<script type="text/plain" id="src-achoo">#!/usr/bin/env python3
+"""
+ACHOO 5 - a programming language made of sneezes, replies, blessings and apologies.
+
+Every keyword, symbol, name, number and letter is a sneeze or a reply to one.
+There are no brackets, no colons and no quotes. Under the hood it all decodes
+to Python, so every Python feature, built-in function and standard library
+module still works.
+
+HOW IT WORKS
+    Reply words         the most used code gets a word you'd say to a sneezer:
+                        gesundheit is print, tissue is return, salud is if.
+    World sneezes       achoo, atchoo, ahchoo, hachoo, hatchoo, aitchoo,
+                        atishoo, kerchoo. The spelling picks a group and the
+                        o's pick the item: acho is a space, achooo is "(",
+                        atcho is "'". Never more than 9 o's.
+    Spelled sneezes     ach + capital O's: one character in binary
+                        (o = 0, O = 1). achOooOooo = 1001000 = "H".
+
+    Each line of sneezes is one line of code.
+    python3 achoo.py --sneezes lists every reply word and world sneeze.
+
+THE RULES
+    1. After every 7 statements, a line that says only  bless you.
+       Forget it, or bless too early, and the program crashes.
+    2. The last line must be  sorry everyone.
+    3. Anything that is not a sneeze or a reply crashes.
+    4. sniff starts a comment: the rest of that line can be normal words.
+    5. Files end in .ach (old .achoo files work too). Other .ach files can be imported.
+
+USAGE
+    python3 achoo.py program.ach           run a program
+    python3 achoo.py --sneezify prog.py    turn a Python file into ACHOO
+    python3 achoo.py --python prog.ach     show the Python hidden in the sneezes
+    python3 achoo.py --sneezes             list the reply words and world sneezes
+"""
+import builtins
+import importlib.abc
+import importlib.util
+import io
+import linecache
+import os
+import re
+import sys
+import tokenize
+import traceback
+
+PIECES = [
+    " ", "    ", "(", ")", ".", ",", ":", "=", '"', "'",
+    "self", "def", "return", "if", "else", "elif", "for", "in", "while", "import",
+    "from", "class", "print", "__init__", "None", "True", "False", "and", "or", "not",
+    "is", "try", "except", "finally", "with", "as", "lambda", "yield", "pass", "break",
+    "continue", "raise", "global", "nonlocal", "del", "assert", "async", "await", "[", "]",
+    "{", "}", "+", "-", "*", "/", "%", "==", "!=", "<",
+    ">", "<=", ">=", "+=", "-=", "->", "**", "//", "#", "@",
+    "_", "__name__", "__main__", "range", "len", "input", "str", "int", "\\", "match",
+    "case", "f",
+]
+REPLIES = {
+    "print": "gesundheit", "def": "cough", "return": "tissue", "if": "salud",
+    "else": "sante", "elif": "salute", "for": "zdrowie", "while": "prosit",
+    "self": "hanky", "import": "sniffle", "class": "fever", "True": "healthy",
+    "False": "sick", "None": "snot",
+}
+STEMS = ["ach", "atch", "ahch", "hach", "hatch", "aitch", "atish", "kerch"]
+PER_STEM = 9
+WORD_FOR = dict(REPLIES)
+for index, piece in enumerate(piece for piece in PIECES if piece not in REPLIES):
+    WORD_FOR[piece] = STEMS[index // PER_STEM] + "o" * (index % PER_STEM + 1)
+PIECE_FOR = {word: piece for piece, word in WORD_FOR.items()}
+BLESSING = "bless you"
+APOLOGY = "sorry everyone"
+EXTENSIONS = (".ach", ".achoo")
+PAUSE_FLAG = "--pause-on-crash"
+COMMENT = "sniff"
+LIMIT = 7
+SPELLED = re.compile(r"achO[oO]*")
+BY_LENGTH = sorted(PIECES, key=len, reverse=True)
+
+
+class SneezeError(SyntaxError):
+    pass
+
+
+def sneeze_for(text):
+    if text in WORD_FOR:
+        return WORD_FOR[text]
+    return "ach" + format(ord(text), "b").replace("0", "o").replace("1", "O")
+
+
+def unsneeze(word, where):
+    if word in PIECE_FOR:
+        return PIECE_FOR[word]
+    if SPELLED.fullmatch(word):
+        return chr(int(word[3:].replace("o", "0").replace("O", "1"), 2))
+    for stem in STEMS:
+        stretch = word[len(stem):]
+        if word.startswith(stem) and stretch and set(stretch) == {"o"}:
+            if len(stretch) > PER_STEM:
+                raise SneezeError(f"{where}: {len(stretch)} o's? nobody sneezes that hard")
+            raise SneezeError(f"{where}: '{word}' doesn't mean anything yet")
+    if re.fullmatch(r"ach[oO]+", word):
+        raise SneezeError(f"{where}: '{word}' starts weakly. spelled sneezes start with a capital O")
+    raise SneezeError(f"{where}: '{word}' is not a sneeze")
+
+
+def encode_line(line):
+    words, i = [], 0
+    while i < len(line):
+        for piece in BY_LENGTH:
+            if line.startswith(piece, i):
+                words.append(sneeze_for(piece))
+                i += len(piece)
+                break
+        else:
+            words.append(sneeze_for(line[i]))
+            i += 1
+    return " ".join(words)
+
+
+def _statement_starts(source):
+    starts, at_start = [], True
+    skip = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
+            tokenize.ENCODING, tokenize.ENDMARKER}
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+        if tok.type in skip:
+            continue
+        if at_start:
+            starts.append(tok.start[0])
+            at_start = False
+        if tok.type == tokenize.NEWLINE:
+            at_start = True
+    return starts
+
+
+def translate(source, filename="<achoo>"):
+    lines = source.split("\n")
+    last = len(lines) - 1
+    while last >= 0 and not lines[last].strip():
+        last -= 1
+    if last < 0 or " ".join(lines[last].split()).lower() != APOLOGY:
+        raise SneezeError(f"{filename}: you sneezed on everyone and never apologised "
+                          f"(the last line must be \"{APOLOGY}\")")
+
+    python, blessings = [], []
+    for number, line in enumerate(lines, start=1):
+        text = line.strip()
+        if number - 1 >= last:
+            python.append("")
+        elif " ".join(text.split()).lower() == BLESSING:
+            blessings.append(number)
+            python.append("")
+        else:
+            where = f"{filename}, line {number}"
+            words = text.split()
+            if COMMENT in words:
+                words = words[:words.index(COMMENT)]
+            python.append("".join(unsneeze(word, where) for word in words))
+    code = "\n".join(python)
+
+    try:
+        starts = _statement_starts(code)
+    except (tokenize.TokenError, SyntaxError) as e:
+        raise SneezeError(f"{filename}: those sneezes don't make sense together: {e}")
+    events = sorted([(r, 1, "bless") for r in blessings] + [(r, 0, "code") for r in starts])
+    since = 0
+    for row, _, kind in events:
+        if kind == "bless":
+            if since < LIMIT:
+                raise SneezeError(f"{filename}, line {row}: blessed too early, "
+                                  f"only {since} statement(s) since the last \"{BLESSING}\"")
+            since = 0
+        else:
+            if since == LIMIT:
+                raise SneezeError(f"{filename}, line {row}: nobody blessed me "
+                                  f"(put a \"{BLESSING}\" line before this one)")
+            since += 1
+    return code
+
+
+def _comments(source):
+    found = {}
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT:
+            found[token.start[0]] = (token.start[1], token.string[1:].strip())
+    return found
+
+
+def sneezify(source):
+    lines = source.split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    joined = "\n".join(lines)
+    bless_before = set(_statement_starts(joined)[LIMIT::LIMIT])
+    comments = _comments(joined)
+    out = []
+    for number, line in enumerate(lines, start=1):
+        if number in bless_before:
+            out.append(BLESSING)
+        if number in comments:
+            column, note = comments[number]
+            code = encode_line(line[:column].rstrip())
+            out.append(" ".join(part for part in (code, COMMENT, note) if part))
+        else:
+            out.append(encode_line(line))
+    out.append(APOLOGY)
+    return "\n".join(out) + "\n"
+
+
+def compile_achoo(path):
+    with open(path, encoding="utf-8") as f:
+        code = translate(f.read(), path)
+    lines = [line + "\n" for line in code.split("\n")]
+    linecache.cache[path] = (len(code), None, lines, path)
+    try:
+        return compile(code, path, "exec")
+    except SyntaxError as e:
+        if e.lineno and e.lineno <= len(lines):
+            e.text = lines[e.lineno - 1]
+        raise
+
+
+class AchooFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, name, path, target=None):
+        leaf = name.rpartition(".")[2]
+        for folder in (path or sys.path):
+            folder = folder or "."
+            for extension in EXTENSIONS:
+                file = os.path.join(folder, leaf + extension)
+                if os.path.isfile(file):
+                    return importlib.util.spec_from_file_location(name, file, loader=self)
+                package = os.path.join(folder, leaf, "__init__" + extension)
+                if os.path.isfile(package):
+                    return importlib.util.spec_from_file_location(
+                        name, package, loader=self,
+                        submodule_search_locations=[os.path.join(folder, leaf)])
+        return None
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        exec(compile_achoo(module.__spec__.origin), module.__dict__)
+
+
+def run(path, argv=()):
+    if not path.endswith(EXTENSIONS):
+        raise SneezeError(f"{path}: that file isn't a tissue. use .ach")
+    if not any(isinstance(f, AchooFinder) for f in sys.meta_path):
+        sys.meta_path.insert(0, AchooFinder())
+    code = compile_achoo(path)
+    sys.argv = [path, *argv]
+    sys.path[0] = os.path.dirname(os.path.abspath(path))
+    exec(code, {"__name__": "__main__", "__file__": path, "__builtins__": builtins})
+
+
+def wait_for_enter():
+    try:
+        input("\nPress Enter to close...")
+    except EOFError:
+        pass
+
+
+def crash(message, pause):
+    if not pause:
+        sys.exit(message)
+    print(message, file=sys.stderr)
+    wait_for_enter()
+    sys.exit(1)
+
+
+def main():
+    pause = PAUSE_FLAG in sys.argv[1:]
+    args = [arg for arg in sys.argv[1:] if arg != PAUSE_FLAG]
+    try:
+        if not args:
+            sys.exit(__doc__)
+        if args[0] == "--sneezes":
+            for piece in PIECES:
+                print(f"{WORD_FOR[piece]:<14} {piece!r}")
+            print("\nanything else: ach + the character code in binary, o = 0, O = 1")
+        elif args[0] == "--python" and len(args) == 2:
+            with open(args[1], encoding="utf-8") as f:
+                print(translate(f.read(), args[1]))
+        elif args[0] == "--sneezify" and len(args) == 2:
+            with open(args[1], encoding="utf-8") as f:
+                sys.stdout.write(sneezify(f.read()))
+        else:
+            run(args[0], args[1:])
+    except SneezeError as e:
+        crash(f"SneezeError: {e.msg if getattr(e, 'msg', None) else e}", pause)
+    except Exception as e:
+        tb, here = e.__traceback__, os.path.abspath(__file__)
+        while tb is not None and os.path.abspath(tb.tb_frame.f_code.co_filename) == here:
+            tb = tb.tb_next
+        sys.stderr.write(f"Your program caught a {type(e).__name__}. achoo.\n")
+        traceback.print_exception(type(e), e, tb)
+        if pause:
+            wait_for_enter()
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+</script>
+<script type="text/plain" id="ex-hello_world">gesundheit achooo achooooooooo achOooOooo achOOooOoO achOOoOOoo achOOoOOoo achOOoOOOO achoooooo acho achOoOoOOO atchoooooo achOOoOOoo achOOooOoo achOooooO achooooooooo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-patient">atchooo acho achOOOooOo atchooooo achOOoOOOO achOOoOOoO acho sniffle acho achOOoooOO achOOoOooo achOOoOOOO achOOoOooO achOOoooOO achOOooOoO
+
+
+fever acho achOoOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooooooo
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOoOOOo achOOooooO achOOoOOoO achOOooOoO achoooo achooooooo
+achoo achoo hanky achooooo achOOoOOOo achOOooooO achOOoOOoO achOOooOoO acho achoooooooo acho achOOoOOOo achOOooooO achOOoOOoO achOOooOoO
+achoo achoo hanky achooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOOooOO acho achoooooooo acho achOOoooo
+
+achoo cough acho achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO atishooo achOOoOOOO achOOoOOOo achOOoooOO achOOooOoO achooo hanky achoooo achooooooo
+achoo achoo hanky achooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOOooOO acho aitchooooo acho achOOoooO
+bless you
+achoo achoo tissue acho achOOoooOO achOOoOooo achOOoOOOO achOOoOooO achOOoooOO achOOooOoO achooo hachoooooooo achooooooooo achOOooooO achOOoooOO achOOoOooo achOOoOOOO achOOoOOOO achooooooooo achoooooo acho achooooooooo achOoooooO achOooooOO achOooOooo achOooOOOO achOooOOOO achooooooooo achoooooo acho achooooooooo achOOooooO hatchoooo achOOooooO hatchoooo achOOooooO achOOoooOO achOOoOooo achOOoOOOO achOOoOOOO achooooooooo hachooooooooo achoooo
+
+
+cough acho achOOoOOoO achOOooooO atchoo achooo achoooo achooooooo
+achoo achOOOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo acho achoooooooo acho achOoOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooo atishoooooooo achooo achooooooooo achOoOoOOO achOOoOooo achOOooooO achOOOoOoo atcho achOOOooOO acho achOOOOooO achOOoOOOO achOOOoOoO achOOOooOo acho achOOoOOOo achOOooooO achOOoOOoO achOOooOoO achOOOOOO acho achooooooooo achoooo achoooo
+achoo zdrowie acho atishooo acho atchoo acho atishoooooo achooo achOOooOO achoooo achooooooo
+achoo achoo gesundheit achooo achOOOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO atishooo achOOoOOOO achOOoOOOo achOOoooOO achOOooOoO achooo achoooo achoooo
+achoo salud acho achOOOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOOooOO acho aitchoo acho achOOooOo acho atchooooo acho atchooooooo acho sick achooooooo
+achoo achoo gesundheit achooo kerchooooo achooooooooo hatcho achOOOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooooo achOOoOOOo achOOooooO achOOoOOoO achOOooOoO hatchoo acho achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOooOoo acho hatcho achOOOoooo achOOooooO achOOOoOoo achOOoOooO achOOooOoO achOOoOOOo achOOOoOoo achooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOOooOO hatchoo acho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achOOOooOO achooooo acho achOooOooo achOOooOoO achOOoOOoo achOOoOOoo achOOoOOOO achoooooo acho achOoOoOOO atchoooooo achOOoOOoo achOOooOoo achOooooO achooooooooo achoooo
+
+
+bless you
+salud acho atishoooo acho hatchoooooooo acho achooooooooo atishooooo achooooooooo achooooooo
+achoo achOOoOOoO achOOooooO atchoo achooo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-fizzbuzz">zdrowie acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho atchoo acho atishoooooo achooo achOOoooO achoooooo acho achOOooOO achOOoooO achoooo achooooooo
+achoo salud acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho hatchooooooo acho achOOoooO achOOoOoO acho hatchoooooooo acho achOOoooo achooooooo
+achoo achoo gesundheit achooo achooooooooo achOoooOOo achOOoOooO achOOOOoOo achOOOOoOo achOooooOo achOOOoOoO achOOOOoOo achOOOOoOo achooooooooo achoooo
+achoo salute acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho hatchooooooo acho achOOooOO acho hatchoooooooo acho achOOoooo achooooooo
+achoo achoo gesundheit achooo achooooooooo achOoooOOo achOOoOooO achOOOOoOo achOOOOoOo achooooooooo achoooo
+achoo salute acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho hatchooooooo acho achOOoOoO acho hatchoooooooo acho achOOoooo achooooooo
+achoo achoo gesundheit achooo achooooooooo achOooooOo achOOOoOoO achOOOOoOo achOOOOoOo achooooooooo achoooo
+bless you
+achoo sante achooooooo
+achoo achoo gesundheit achooo achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-guess">sniffle acho achOOOooOo atchooooo achOOoOOOO achOOoOOoO
+
+achOOOooOO achOOooOoO achOOoooOO achOOOooOo achOOooOoO achOOOoOoo acho achoooooooo acho achOOOooOo atchooooo achOOoOOOO achOOoOOoO achooooo achOoOooOo atchooooo achOOoOOOO achOOoOOoO achooo achooooooooo achOOooooO achOOoooOO achOOoOooo achOOoOOOO achOOoOOOO achooooooooo achoooo achooooo achOOOooOo atchooooo kercho achooo achOOoooO achoooooo acho achOOoooO achOOoooo achOOoooo achoooo
+gesundheit achooo achooooooooo achOooOooO atcho achOOoOOoO acho achOOOoOoo achOOoOooo atchoo achOOoOoOO atchoo achOOooOOO acho achOOoOOOO kerchooooo acho achOOooooO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho atchooo acho achOOoooO acho achOOOoOoo achOOoOOOO acho achOOoooO achOOoooo achOOoooo achooooo achooooooooo achoooo
+achOOOoOoo achOOOooOo achOOoOooO achOOooOoO achOOOooOO acho achoooooooo acho achOOoooo
+prosit acho healthy achooooooo
+achoo atchooooooooo achooooooo
+achoo achoo achOOooOOO achOOOoOoO achOOooOoO achOOOooOO achOOOooOO acho achoooooooo acho kercho achooo atishoooooooo achooo achooooooooo achOoOOooO achOOoOOOO achOOOoOoO achOOOooOo acho achOOooOOO achOOOoOoO achOOooOoO achOOOooOO achOOOooOO achooooooo acho achooooooooo achoooo achoooo
+bless you
+achoo ahcho acho achOoooOoO achOooOOOO achOoooOOo achOoooOoO achOOOooOo achOOOooOo atchoooooo achooooooo
+achoo achoo gesundheit achooo kerchooooo achooooooooo achOooOOOO achOOOoOoO achOOOoOoo acho achOOoOOOO kerchooooo acho achOOooOOO achOOOoOoO achOOooOoO achOOOooOO achOOOooOO achOOooOoO achOOOooOO achOooooO acho achOooOooO achOOOoOoo acho achOOOoOOO ahchoooo acho hatcho achOOOooOO achOOooOoO achOOoooOO achOOOooOo achOOooOoO achOOOoOoo hatchoo achooooo acho achOoooOOO achOOooOoO achOOOooOO achOOOoOoO achOOoOOOo achOOooOoo achOOoOooo achOOooOoO achOOoOooO achOOOoOoo achooooo achooooooooo achoooo
+achoo achoo ahchoooooooo
+achoo achOOOoOoo achOOOooOo achOOoOooO achOOooOoO achOOOooOO acho aitchooooo acho achOOoooO
+achoo salud acho achOOooOOO achOOOoOoO achOOooOoO achOOOooOO achOOOooOO acho aitcho acho achOOOooOO achOOooOoO achOOoooOO achOOOooOo achOOooOoO achOOOoOoo achooooooo
+achoo achoo gesundheit achooo achooooooooo achOooOooo achOOoOooO achOOooOOO achOOoOooo achOOooOoO achOOOooOo achOooooO achooooooooo achoooo
+achoo salute acho achOOooOOO achOOOoOoO achOOooOoO achOOOooOO achOOOooOO acho aitchoo acho achOOOooOO achOOooOoO achOOoooOO achOOOooOo achOOooOoO achOOOoOoo achooooooo
+bless you
+achoo achoo gesundheit achooo achooooooooo achOooOOoo achOOoOOOO achOOOoOOO achOOooOoO achOOOooOo achOooooO achooooooooo achoooo
+achoo sante achooooooo
+achoo achoo gesundheit achooo kerchooooo achooooooooo achOoooooO achOOoooOO achOOoOooo achOOoOOOO achOOoOOOO achOooooO acho achOoOOooO achOOoOOOO achOOOoOoO acho achOOooOOO achOOoOOOO achOOOoOoo acho achOOoOooO achOOOoOoo acho atchoo acho hatcho achOOOoOoo achOOOooOo achOOoOooO achOOooOoO achOOOooOO hatchoo acho achOOOoOoo achOOOooOo achOOoOooO achOOooOoO achOOOooOO achooooo achooooooooo achoooo
+achoo achoo ahchoooooooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-calculator">sniffle acho ahchoooo achOOOoOoo
+sniffle acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo
+
+achOooOOOO achOoOoooo achOoooOoO achOoOooOo achOoooooO achOoOoOoo achOooOOOO achOoOooOo achOoOooOO acho achoooooooo acho hatcho
+achoo ahchoooo achOOOoOoo achooooo achOoooooO achOOooOoo achOOooOoo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOooooO achOOooOoo achOOooOoo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOoOooOO achOOOoOoO achOOoooOo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOOooOO achOOOoOoO achOOoooOo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOooOOoO achOOOoOoO achOOoOOoo achOOOoOoo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOoOOoO achOOOoOoO achOOoOOoo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOoooOoo achOOoOooO achOOOoOOo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOOoOoo achOOOooOo achOOOoOoO achOOooOoO achOOooOoo achOOoOooO achOOOoOOo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOoooOOo achOOoOOoo achOOoOOOO atchoooooo achOoooOoo achOOoOooO achOOOoOOo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo kerchooooo achOOoOOoo achOOoOOOO atchoooooo achOOooOoo achOOoOooO achOOOoOOo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOooOOoO achOOoOOOO achOOooOoo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOoOOoO achOOoOOOO achOOooOoo achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOoOoooo achOOoOOOO achOOOoOOO achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOOoooo achOOoOOOO achOOOoOOO achoooooo
+achoo ahchoooo achOOOoOoo achooooo achOoOoOoO achOoOooOO achOOOoOoO achOOoooOo achooooooo acho achOOoOOOO achOOOoooo achOOooOoO achOOOooOo achOOooooO achOOOoOoo atchoooooo achooooo achOOoOOOo achOOooOoO achOOooOOO achoooooo
+hatchoo
+
+
+cough acho achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooooO achOOOoOoo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achoooo achooooooo
+achoo salud acho atchoooooooo atchoo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achoooooo acho ahchoooo achOOOoOoo achooooo achOooooOO achOOoOOOO achOOoOOOo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOOoOoo achoooo acho atchooooo acho atchoooooooo atchoo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooOoO achoooooo acho achooo kercho achoooooo acho kerchooooo achOOoOOoo achOOoOOOO achOOooooO achOOOoOoo achoooo achoooo achooooooo
+achoo achoo tissue acho achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooOoO
+achoo salud acho atchoooooooo atchoo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achoooooo acho ahchoooo achOOOoOoo achooooo achOooooOo atchoo achOooOOOO achOOOoooo achoooo acho atchooooo acho achOOOoOoo achOOOOooO achOOOoooo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOOO achOOOoooo achoooo acho atchoo acho achOooOOOO achOoOoooo achOoooOoO achOoOooOo achOoooooO achOoOoOoo achOooOOOO achOoOooOo achOoOooOO achooooooo
+bless you
+achoo achoo tissue acho achOooOOOO achOoOoooo achOoooOoO achOoOooOo achOoooooO achOoOoOoo achOooOOOO achOoOooOo achOoOooOO hachoooooooo achOOOoOoo achOOOOooO achOOOoooo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOOO achOOOoooo achoooo hachooooooooo achooo achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooooO achOOOoOoo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOoo achOOooOoO kerchooooo achOOOoOoo achoooo achoooooo acho achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooooO achOOOoOoo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooo achoooo
+achoo salud acho atchoooooooo atchoo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achoooooo acho ahchoooo achOOOoOoo achooooo achOoOoOoO achOOoOOOo achOOooooO achOOOooOo achOOOOooO achOooOOOO achOOOoooo achoooo acho atchooooo acho achOOOoOoo achOOOOooO achOOOoooo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOOO achOOOoooo achoooo acho atchoo acho achOooOOOO achOoOoooo achOoooOoO achOoOooOo achOoooooO achOoOoOoo achOooOOOO achOoOooOo achOoOooOO achooooooo
+achoo achoo tissue acho achOooOOOO achOoOoooo achOoooOoO achOoOooOo achOoooooO achOoOoOoo achOooOOOO achOoOooOo achOoOooOO hachoooooooo achOOOoOoo achOOOOooO achOOOoooo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOOO achOOOoooo achoooo hachooooooooo achooo achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooooO achOOOoOoo achOOooOoO achooo achOOoOOOo achOOoOOOO achOOooOoo achOOooOoO achooooo achOOoOOOO achOOOoooo achOOooOoO achOOOooOo atchooooo achoooo achoooo
+achoo hacho acho achOoOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooOoO achOoooOoO achOOOooOo achOOOooOo atchoooooo achooo achooooooooo achOooOooO acho achOOoooOO achOOooooO achOOoOOOo acho achOOoOOOO achOOoOOOo achOOoOOoo achOOOOooO acho achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOooooO achOOOoOoo acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo achOOOooOO acho atchooooo acho hatchooo acho hatchoooo acho hatchooooo acho hatchoooooo acho aitchooooooooo acho hatchooooooo acho aitchoooooooo achooooooooo achoooo
+
+
+prosit acho healthy achooooooo
+achoo atchooooooooo achooooooo
+achoo achoo achOOOooOO achOOOoOoO achOOoOOoO atishooo achOOOoOoo achOOooOoO achOOOOooo achOOOoOoo acho achoooooooo acho atishoooooooo achooo achooooooooo achOoOooOO achOOOoOoO achOOoOOoO achooooooo acho achooooooooo achoooo
+bless you
+achoo ahcho acho achOoooOoO achOooOOOO achOoooOOo achOoooOoO achOOOooOo achOOOooOo atchoooooo achooooooo
+achoo achoo ahchoooooooo
+achoo atchooooooooo achooooooo
+achoo achoo achOOooooO achOOoOOOo achOOOooOO achOOOoOOO achOOooOoO achOOOooOo acho achoooooooo acho achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooooO achOOOoOoo achOOooOoO achooo ahchoooo achOOOoOoo achooooo achOOOoooo achOOooooO achOOOooOo achOOOooOO achOOooOoO achooo achOOOooOO achOOOoOoO achOOoOOoO atishooo achOOOoOoo achOOooOoO achOOOOooo achOOOoOoo achoooooo acho achOOoOOoO achOOoOOOO achOOooOoo achOOooOoO achoooooooo achooooooooo achOOooOoO achOOOoOOo achOOooooO achOOoOOoo achooooooooo achoooo achooooo achOOoooOo achOOoOOOO achOOooOoo achOOOOooO achoooo
+achoo ahcho acho achooo achOoOooOO achOOOOooO achOOoOOOo achOOOoOoo achOOooooO achOOOOooo achOoooOoO achOOOooOo achOOOooOo atchoooooo achoooooo acho achOoOoOOo achOOooooO achOOoOOoo achOOOoOoO achOOooOoO achOoooOoO achOOOooOo achOOOooOo atchoooooo achoooooo acho achOoOOoOo achOOooOoO achOOOooOo achOOoOOOO achOoooOoo achOOoOooO achOOOoOOo atchoooooooo achOOoOooO achOOoOOOO achOOoOOOo achOoooOoO achOOOooOo achOOOooOo atchoooooo achoooo acho ahchoooo acho achOOOoooo achOOOooOo achOOoOOOO achOOoooOo achOOoOOoo achOOooOoO achOOoOOoO achooooooo
+achoo achoo gesundheit achooo kerchooooo achooooooooo hatcho achOOOooOO achOOOoOoO achOOoOOoO atishooo achOOOoOoo achOOooOoO achOOOOooo achOOOoOoo hatchoo acho achoooooooo acho achOOooooO achOOoooOO achOOoOooo achOOoOOOO achOOoOOOO achOOOOOO acho achooo hatcho achOOOoooo achOOOooOo achOOoOOOO achOOoooOo achOOoOOoo achOOooOoO achOOoOOoO hatchoo achoooo achooooooooo achoooo
+achoo achoo ahchooooooooo
+bless you
+achoo gesundheit achooo kerchooooo achooooooooo hatcho achOOOooOO achOOOoOoO achOOoOOoO atishooo achOOOoOoo achOOooOoO achOOOOooo achOOOoOoo hatchoo acho achoooooooo acho hatcho achOOooooO achOOoOOOo achOOOooOO achOOOoOOO achOOooOoO achOOOooOo hatchoo achooooooooo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-mandelbrot">achOoOooOO achOooOooo achOoooooO achOoooOoo achOoooOoO achOoOooOO acho achoooooooo acho achooooooooo acho achooooo achooooooo aitchoooooo hatchooo hatchooooo atisho hatchooooooo atishoo achooooooooo
+achOoOoOOO achOooOooO achOoooOoo achOoOoOoo achOooOooo achoooooo acho achOooOooo achOoooOoO achOooOooO achOoooOOO achOooOooo achOoOoOoo achoooooo acho achOooOOoo achOooOooO achOooOOoO achOooOooO achOoOoOoo acho achoooooooo acho achOOoOOO achOOooOo achoooooo acho achOOooOo achOOOooo achoooooo acho achOOoOOo achOOoooo
+
+zdrowie acho achOOOooOo achOOoOOOO achOOOoOOO acho atchoo acho atishoooooo achooo achOooOooo achOoooOoO achOooOooO achOoooOOO achOooOooo achOoOoOoo achoooo achooooooo
+achoo achOOoOOoo atchoo achOOooOoO acho achoooooooo acho achooooooooo achooooooooo
+achoo zdrowie acho achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo acho atchoo acho atishoooooo achooo achOoOoOOO achOooOooO achOoooOoo achOoOoOoo achOooOooo achoooo achooooooo
+achoo achoo achOOOoooo achOOoOOOO kercho acho achoooooooo acho achOOoooOO achOOoOOOO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOOooo achooo hatchoooo achOOooOo achooooo achOOooOo acho hatchooo acho achOOooOO achooooo achOOoooo acho hatchooooo acho achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo acho hatchoooooo acho achOoOoOOO achOooOooO achOoooOoo achOoOoOoo achOooOooo achoooooo acho hatchoooo achOOoooO achooooo achOOooOo acho hatchooo acho achOOooOo achooooo achOOoOoo acho hatchooooo acho achOOOooOo achOOoOOOO achOOOoOOO acho hatchoooooo acho achOooOooo achOoooOoO achOooOooO achOoooOOO achOooOooo achOoOoOoo achoooo
+achoo achoo achOOOOoOo acho achoooooooo acho achOOoooo
+bless you
+achoo achoo achOOOooOO achOOOoOoo achOOooOoO achOOOoooo achOOOooOO acho achoooooooo acho achOOoooo
+achoo achoo prosit acho achOOooooO achOOoooOo achOOOooOO achooo achOOOOoOo achoooo acho aitchooo acho achOOooOo acho atchooooo acho achOOOooOO achOOOoOoo achOOooOoO achOOOoooo achOOOooOO acho aitcho acho achOooOOoo achOooOooO achOooOOoO achOooOooO achOoOoOoo achooooooo
+achoo achoo achoo achOOOOoOo acho achoooooooo acho achOOOOoOo acho hatchooooo acho achOOOOoOo acho hatchooo acho achOOOoooo achOOoOOOO kercho
+achoo achoo achoo achOOOooOO achOOOoOoo achOOooOoO achOOOoooo achOOOooOO acho aitchooooo acho achOOoooO
+achoo achoo achOOoOOoo atchoo achOOooOoO acho aitchooooo acho achOoOooOO achOooOooo achOoooooO achOoooOoo achOoooOoO achOoOooOO hachoooooooo achOOoOOoO atchoo achooo atishooooooo achooo achOoOooOO achOooOooo achOoooooO achOoooOoo achOoooOoO achOoOooOO achoooo acho hatchoooo acho achOOoooO achoooooo acho achOOOooOO achOOOoOoo achOOooOoO achOOOoooo achOOOooOO acho hatchooooo acho atishooooooo achooo achOoOooOO achOooOooo achOoooooO achOoooOoo achOoooOoO achOoOooOO achoooo acho aitchooooooooo acho achOooOOoo achOooOooO achOooOOoO achOooOooO achOoOoOoo achoooo hachooooooooo acho salud acho achOOOooOO achOOOoOoo achOOooOoO achOOOoooo achOOOooOO acho aitcho acho achOooOOoo achOooOooO achOooOOoO achOooOooO achOoOoOoo acho sante acho achooooooooo atishoo achooooooooo
+achoo gesundheit achooo achOOoOOoo atchoo achOOooOoO achoooo
+gesundheit achooo achooooooooo achOooOOoO atchooooo achOOooOoO achOOoOOoo achOOoooOo achOOOooOo achOOoOOOO achOOOoOoo acho achOOOooOO achOOooOoO achOOOoOoo achoooooo acho achOOooOoo achOOOooOo achOOooooO achOOOoOOO achOOoOOOo acho achOOooOoO achOOoOOOo achOOOoOoo achOOoOooO achOOOooOo achOOooOoO achOOoOOoo achOOOOooO acho atchoo acho achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO achOOOooOO achooooo achooooooooo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-raytracer">sniff !/usr/bin/env python3
+sniffle acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo
+sniffle acho achOOOooOo atchooooo achOOoOOOO achOOoOOoO
+sniffle acho atishooooooooo achOOOoOoO achOOoooOO achOOOoOoo
+sniffle acho achOOOooOO achOOOOooO achOOOooOO
+sniffle acho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO
+sniffle acho achOOOOoOo achOOoOOoo achOOoOooO achOOoooOo
+
+achOoooOoO achOoOoooo achOoOooOO achOooOooO achOooOOoo achOooOOOO achOooOOOo acho achoooooooo acho achOOoooO achOOooOoO hatchoooo achOOoOoo
+bless you
+achOooOOoO achOoooooO achOoOOooo atishooo achOoooOoo achOoooOoO achOoOoooo achOoOoOoo achOooOooo acho achoooooooo acho achOOoOoo
+
+
+fever acho achOoOoOOo achOOooOoO achOOoooOO achooooooo
+achoo atishooo atishooo achOOOooOO achOOoOOoo achOOoOOOO achOOOoOoo achOOOooOO atishooo atishooo acho achoooooooo acho achooo achooooooooo achOOOOooo achooooooooo achoooooo acho achooooooooo achOOOOooO achooooooooo achoooooo acho achooooooooo achOOOOoOo achooooooooo achoooo
+
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOOOooo achoooooooo achOOoooo achooooo achOOoooo achoooooo acho achOOOOooO achoooooooo achOOoooo achooooo achOOoooo achoooooo acho achOOOOoOo achoooooooo achOOoooo achooooo achOOoooo achoooo achooooooo
+achoo achoo hanky achooooo achOOOOooo achoooooo acho hanky achooooo achOOOOooO achoooooo acho hanky achooooo achOOOOoOo acho achoooooooo acho achOOOOooo achoooooo acho achOOOOooO achoooooo acho achOOOOoOo
+
+achoo cough acho atishooo atishooo achOOooooO achOOooOoo achOOooOoo atishooo atishooo achooo hanky achoooooo acho achOOoOOOO achoooo achooooooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooo acho hatchooo acho achOOoOOOO achooooo achOOOOooo achoooooo acho hanky achooooo achOOOOooO acho hatchooo acho achOOoOOOO achooooo achOOOOooO achoooooo acho hanky achooooo achOOOOoOo acho hatchooo acho achOOoOOOO achooooo achOOOOoOo achoooo
+
+bless you
+achoo cough acho atishooo atishooo achOOOooOO achOOOoOoO achOOoooOo atishooo atishooo achooo hanky achoooooo acho achOOoOOOO achoooo achooooooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooo acho hatchoooo acho achOOoOOOO achooooo achOOOOooo achoooooo acho hanky achooooo achOOOOooO acho hatchoooo acho achOOoOOOO achooooo achOOOOooO achoooooo acho hanky achooooo achOOOOoOo acho hatchoooo acho achOOoOOOO achooooo achOOOOoOo achoooo
+
+achoo cough acho atishooo atishooo achOOoOOoO achOOOoOoO achOOoOOoo atishooo atishooo achooo hanky achoooooo acho achOOoOoOO achoooo achooooooo
+achoo achoo salud acho atchoooooooo atchoo achOOOooOO achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooo achOOoOoOO achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achoooo achooooooo
+achoo achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooo acho hatchooooo acho achOOoOoOO achooooo achOOOOooo achoooooo acho hanky achooooo achOOOOooO acho hatchooooo acho achOOoOoOO achooooo achOOOOooO achoooooo acho hanky achooooo achOOOOoOo acho hatchooooo acho achOOoOoOO achooooo achOOOOoOo achoooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooo acho hatchooooo acho achOOoOoOO achoooooo acho hanky achooooo achOOOOooO acho hatchooooo acho achOOoOoOO achoooooo acho hanky achooooo achOOOOoOo acho hatchooooo acho achOOoOoOO achoooo
+
+achoo atishooo atishooo achOOOooOo achOOoOOoO achOOOoOoO achOOoOOoo atishooo atishooo acho achoooooooo acho atishooo atishooo achOOoOOoO achOOOoOoO achOOoOOoo atishooo atishooo
+
+bless you
+achoo cough acho atishooo atishooo achOOoOOOo achOOooOoO achOOooOOO atishooo atishooo achooo hanky achoooo achooooooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hatchoooo hanky achooooo achOOOOooo achoooooo acho hatchoooo hanky achooooo achOOOOooO achoooooo acho hatchoooo hanky achooooo achOOOOoOo achoooo
+
+achoo cough acho achOOooOoo achOOoOOOO achOOOoOoo achooo hanky achoooooo acho achOOoOOOO achoooo achooooooo
+achoo achoo tissue acho hanky achooooo achOOOOooo acho hatchooooo acho achOOoOOOO achooooo achOOOOooo acho hatchooo acho hanky achooooo achOOOOooO acho hatchooooo acho achOOoOOOO achooooo achOOOOooO acho hatchooo acho hanky achooooo achOOOOoOo acho hatchooooo acho achOOoOOOO achooooo achOOOOoOo
+
+achoo cough acho achOOoooOO achOOOooOo achOOoOOOO achOOOooOO achOOOooOO achooo hanky achoooooo acho achOOoOOOO achoooo achooooooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooO acho hatchooooo acho achOOoOOOO achooooo achOOOOoOo acho hatchoooo acho hanky achooooo achOOOOoOo acho hatchooooo acho achOOoOOOO achooooo achOOOOooO achoooooo
+achoo achoo achoo achoo acho acho acho hanky achooooo achOOOOoOo acho hatchooooo acho achOOoOOOO achooooo achOOOOooo acho hatchoooo acho hanky achooooo achOOOOooo acho hatchooooo acho achOOoOOOO achooooo achOOOOoOo achoooooo
+achoo achoo achoo achoo acho acho acho hanky achooooo achOOOOooo acho hatchooooo acho achOOoOOOO achooooo achOOOOooO acho hatchoooo acho hanky achooooo achOOOOooO acho hatchooooo acho achOOoOOOO achooooo achOOOOooo achoooo
+
+achoo cough acho atishooooooo achOOooOOO achOOOoOoo achOOoOooo achooo hanky achoooo achooooooo
+bless you
+achoo achoo tissue acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOooOO achOOOoooO achOOOooOo achOOOoOoo achooo hanky achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo hanky achoooo achoooo
+
+achoo cough acho achOOoOOOo atchoooooo achOOoOOoO achooo hanky achoooo achooooooo
+achoo achoo achOOoOOOo acho achoooooooo acho hanky achooooo atishooooooo achOOooOOO achOOOoOoo achOOoOooo achooo achoooo
+achoo achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo hanky achooooo achOOOOooo acho hatchoooooo acho achOOoOOOo achoooooo acho hanky achooooo achOOOOooO acho hatchoooooo acho achOOoOOOo achoooooo acho hanky achooooo achOOOOoOo acho hatchoooooo acho achOOoOOOo achoooo
+
+achoo cough acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achooo hanky achoooooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achoooo achooooooo
+achoo achoo tissue acho hanky acho hatchoooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo acho hatchooooo acho achooo achOOooOo acho hatchooooo acho hanky achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achoooo achoooo
+
+achoo cough acho achOOoOOoo achOOooOoO achOOOooOo achOOOoooo achooo hanky achoooooo acho achOOoOOOO achoooooo acho achOOOoOoo achoooo achooooooo
+bless you
+achoo achoo tissue acho hanky acho hatchooooo acho achooo achOOoooO acho hatchoooo acho achOOOoOoo achoooo acho hatchooo acho achOOoOOOO acho hatchooooo acho achOOOoOoo
+
+
+fever acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooooo
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOOooo achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOoOoO achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOoOoo achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOoooo achoooo achooooooo
+achoo achoo hanky achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho achoooooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo
+achoo achoo hanky achooooo achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO acho achoooooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO
+achoo achoo hanky achooooo achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo acho achoooooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo
+achoo achoo hanky achooooo achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO acho achoooooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO
+bless you
+achoo achoo hanky achooooo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo acho achoooooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo
+
+achoo cough acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo atishooo achOOooooO achOOOoOoo achooo hanky achoooooo acho achOOOoooo achOOoOOOO kercho achoooo achooooooo
+achoo achoo tissue acho hanky achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo
+
+
+fever acho achOooooOO achOOoOooo achOOooOoO achOOoooOO achOOoOoOO achOOooOoO achOOOooOo achooo achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achoooo achooooooo
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOooooO achoooooo acho achOOoooOo achoooooo acho achOOOooOO achOOoOooO achOOOOoOo achOOooOoO achoooooooo achOOoooO achooooo achOOoooo achoooooo acho aitchoooooooo achOOoOoOO achOOOoOOO achoooo achooooooo
+achoo achoo achOOOooOO achOOOoOoO achOOOoooo achOOooOoO achOOOooOo achooo achoooo achooooo atchoooo achooo achOOooooO achoooooo acho aitchoooooooo achOOoOoOO achOOOoOOO achoooo
+achoo achoo hanky achooooo achOOooooO achoooooo acho hanky achooooo achOOoooOo achoooooo acho hanky achooooo achOOOooOO achOOoOooO achOOOOoOo achOOooOoO acho achoooooooo acho achOOooooO achoooooo acho achOOoooOo achoooooo acho achOOOooOO achOOoOooO achOOOOoOo achOOooOoO
+
+bless you
+achoo cough acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo atishooo achOOooooO achOOOoOoo achooo hanky achoooooo acho achOOOoooo achOOoOOOO kercho achoooo achooooooo
+achoo achoo achOOoooOO achOOooOoO achOOoOOoo achOOoOOoo acho achoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo kerchooooo achOOoOOoo achOOoOOOO atchoooooo achooo achOOOoooo achOOoOOOO kercho achooooo achOOOOooo acho hatchoooooo acho hanky achooooo achOOOooOO achOOoOooO achOOOOoOo achOOooOoO achoooo acho hatchooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo kerchooooo achOOoOOoo achOOoOOOO atchoooooo achooo achOOOoooo achOOoOOOO kercho achooooo achOOOOoOo acho hatchoooooo acho hanky achooooo achOOOooOO achOOoOooO achOOOOoOo achOOooOoO achoooo
+achoo achoo tissue acho hanky achooooo achOOooooO acho salud acho achOOoooOO achOOooOoO achOOoOOoo achOOoOOoo acho hatchooooooo acho achOOooOo acho hatchoooooooo acho achOOoooo acho sante acho hanky achooooo achOOoooOo
+
+
+fever acho achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooooooo
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOoooOO achOOooOoO achOOoOOOo achOOOoOoo achOOooOoO achOOOooOo achoooooo acho achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOOoOoO achOOOooOO achoooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achoooo achooooooo
+achoo achoo hanky achooooo achOOoooOO achOOooOoO achOOoOOOo achOOOoOoo achOOooOoO achOOOooOo achoooooo acho hanky achooooo achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOOoOoO achOOOooOO achoooooo acho hanky achooooo achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo acho achoooooooo acho achOOoooOO achOOooOoO achOOoOOOo achOOOoOoo achOOooOoO achOOOooOo achoooooo acho achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOOoOoO achOOOooOO achoooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo
+
+achoo cough acho kercho achOOooOoO achOOOooOo achOOOooOO achOOooOoO achOOoooOO achOOOoOoo achooo hanky achoooooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooooo
+bless you
+achoo achoo achOOoOOOO achOOoooOO acho achoooooooo acho atchoooooo achOOoOooO achOOooOOO atchoo acho hatchoooo acho hanky achooooo achOOoooOO achOOooOoO achOOoOOOo achOOOoOoo achOOooOoO achOOOooOo
+achoo achoo achOOoooOo acho achoooooooo acho achOOoOOOO achOOoooOO achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+achoo achoo achOOoooOO acho achoooooooo acho achOOoOOOO achOOoooOO achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOoOOOO achOOoooOO achoooo acho hatchoooo acho hanky achooooo achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOOoOoO achOOOooOO acho hatchooooo acho hanky achooooo achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOOoOoO achOOOooOO
+achoo achoo achOOooOoo atchoooooooo achOOoooOO acho achoooooooo acho achOOoooOo acho hatchooooo acho achOOoooOo acho hatchoooo acho achOOoooOO
+achoo achoo salud acho achOOooOoo atchoooooooo achOOoooOO acho aitcho acho achOOoooo achooooooo
+achoo achoo achoo tissue acho snot
+achoo achoo achOOOooOo achOOoOOOO achOOoOOOO achOOOoOoo acho achoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOooOO achOOOoooO achOOOooOo achOOOoOoo achooo achOOooOoo atchoooooooo achOOoooOO achoooo
+bless you
+achoo achoo zdrowie acho achOOOoOoo acho atchoo acho achooo hatchoooo achOOoooOo acho hatchoooo acho achOOOooOo achOOoOOOO achOOoOOOO achOOOoOoo achoooooo acho hatchoooo achOOoooOo acho hatchooo acho achOOOooOo achOOoOOOO achOOoOOOO achOOOoOoo achoooo achooooooo
+achoo achoo achoo salud acho achOOOoOoo acho aitchoo acho achOoooOoO achOoOoooo achOoOooOO achOooOooO achOooOOoo achOooOOOO achOooOOOo achooooooo
+achoo achoo achoo achoo tissue acho achOOOoOoo
+achoo achoo tissue acho snot
+
+achoo cough acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooo hanky achoooooo acho achOOOoooo achOOoOOOO kercho achoooo achooooooo
+achoo achoo tissue acho achooo achOOOoooo achOOoOOOO kercho acho hatchoooo acho hanky achooooo achOOoooOO achOOooOoO achOOoOOOo achOOOoOoo achOOooOoO achOOOooOo achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+
+
+fever acho achOoOoooo achOOoOOoo achOOooooO achOOoOOOo achOOooOoO achooooooo
+bless you
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOOoooo achOOoOOOO kercho achoooooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achoooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achoooo achooooooo
+achoo achoo hanky achooooo achOOOoooo achOOoOOOO kercho achoooooo acho hanky achooooo achOOoOOOo achoooooo acho hanky achooooo achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo acho achoooooooo acho achOOOoooo achOOoOOOO kercho achoooooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo achoooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo
+
+achoo cough acho kercho achOOooOoO achOOOooOo achOOOooOO achOOooOoO achOOoooOO achOOOoOoo achooo hanky achoooooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooooo
+achoo achoo achOOooOoo achOOooOoO achOOoOOOo achOOoOOOO achOOoOOoO acho achoooooooo acho hanky achooooo achOOoOOOo achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+achoo achoo salud acho achOOooooO achOOoooOo achOOOooOO achooo achOOooOoo achOOooOoO achOOoOOOo achOOoOOOO achOOoOOoO achoooo acho aitcho acho achOOoooO achOOooOoO hatchoooo achOOOooO achooooooo
+achoo achoo achoo tissue acho snot
+achoo achoo achOOOoOoo acho achoooooooo acho achooo hanky achooooo achOOOoooo achOOoOOOO kercho acho hatchoooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooo achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo hanky achooooo achOOoOOOo achoooo acho hatchoooooo acho achOOooOoo achOOooOoO achOOoOOOo achOOoOOOO achOOoOOoO
+bless you
+achoo achoo tissue acho achOOOoOoo acho salud acho achOOOoOoo acho aitchoo acho achOoooOoO achOoOoooo achOoOooOO achOooOooO achOooOOoo achOooOOOO achOooOOOo acho sante acho snot
+
+achoo cough acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooo hanky achoooooo acho achOOOoooo achOOoOOOO kercho achoooo achooooooo
+achoo achoo tissue acho hanky achooooo achOOoOOOo
+
+
+fever acho achOooOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooooo
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOOoooo achOOoOOOO achOOOooOO achOOoOooO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooooo acho kercho achOOooOoO achOOoOOOo achOOOooOO achOOoOooO achOOOoOoo achOOOOooO achoooooooo achOOoooO achooooo achOOoooo achoooo achooooooo
+achoo achoo hanky achooooo achOOOoooo achOOoOOOO achOOOooOO achOOoOooO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooooo acho hanky achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooooo acho hanky achooooo kercho achOOooOoO achOOoOOOo achOOOooOO achOOoOooO achOOOoOoo achOOOOooO acho achoooooooo acho achOOOoooo achOOoOOOO achOOOooOO achOOoOooO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooooo acho kercho achOOooOoO achOOoOOOo achOOOooOO achOOoOooO achOOOoOoo achOOOOooO
+
+
+fever acho achOooooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO achooooooo
+bless you
+achoo cough acho atchoooo achooo hanky achoooooo acho achOOooOoO achOOOOooO achOOooOoO achoooooo acho achOOOoOoo achOOooooO achOOOooOo achOOooOOO achOOooOoO achOOOoOoo achoooooo acho kerchooooo achOOoOOOO achOOOoOOo achoooooo acho ahchoooo achOOOoooo achOOooOoO achOOoooOO achOOOoOoo achoooo achooooooo
+achoo achoo hanky achooooo achOOooOoO achOOOOooO achOOooOoO acho achoooooooo acho achOOooOoO achOOOOooO achOOooOoO
+achoo achoo zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo acho achoooooooo acho achooo achOOOoOoo achOOooooO achOOOooOo achOOooOOO achOOooOoO achOOOoOoo acho hatchoooo acho achOOooOoO achOOOOooO achOOooOoO achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+achoo achoo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho achoooooooo acho zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo achooooo achOOoooOO achOOOooOo achOOoOOOO achOOOooOO achOOOooOO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOoooO achoooooo acho achOOoooo achoooo achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+achoo achoo achOOOoOoO achOOOoooo acho achoooooooo acho achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo achOOoooOO achOOOooOo achOOoOOOO achOOOooOO achOOOooOO achooo zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo achoooo
+achoo achoo achOOoOooo achOOooooO achOOoOOoo kerchooooo atishooo achOOoOooo acho achoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOoOoo achOOooooO achOOoOOOo achooo achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOooOo achOOooooO achOOooOoo achOOoOooO achOOooooO achOOoOOOo achOOOooOO achooo kerchooooo achOOoOOOO achOOOoOOo achoooo acho hatchoooooo acho achOOooOo achoooo
+achoo achoo achOOoOooo achOOooooO achOOoOOoo kerchooooo atishooo achOOOoOOO acho achoooooooo acho achOOoOooo achOOooooO achOOoOOoo kerchooooo atishooo achOOoOooo acho hatchooooo acho ahchoooo achOOOoooo achOOooOoO achOOoooOO achOOOoOoo
+bless you
+achoo achoo hanky achooooo zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo achoooooo acho hanky achooooo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho hanky achooooo achOOOoOoO achOOOoooo acho achoooooooo acho zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo achoooooo acho achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchooooo acho achOOoOooo achOOooooO achOOoOOoo kerchooooo atishooo achOOOoOOO achoooooo acho achOOOoOoO achOOOoooo acho hatchooooo acho achOOoOooo achOOooooO achOOoOOoo kerchooooo atishooo achOOoOooo
+
+achoo cough acho achOOOooOo achOOooooO achOOOOooO achooo hanky achoooooo acho achOOOoOoO achoooooo acho achOOOoOOo achoooo achooooooo
+achoo achoo tissue acho achooo hanky achooooo zdrowie achOOOoOOO achOOooooO achOOOooOo achOOooOoo acho hatchooo acho hanky achooooo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchooooo acho achOOOoOoO acho hatchooo acho hanky achooooo achOOOoOoO achOOOoooo acho hatchooooo acho achOOOoOOo achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+
+
+cough acho achOOoooOo achOOOoOoO achOOoOooO achOOoOOoo achOOooOoo atishooo achOOOooOO achOOoooOO achOOooOoO achOOoOOOo achOOooOoO achooo achoooo achooooooo
+achoo achOOooOOO achOOoOOOO achOOoOOoo achOOooOoo acho achoooooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooO achooooo achOOoooo achoooooo acho achOOoooo achooooo achOOoOOO achoooooo acho achOOoooo achooooo achOOooOo achoooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOoOOO achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooO achooooo achOOoooo achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOoooO achOOooOo achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOooOO achoooo
+achoo achOOoOOoO achOOoOooO achOOOooOo achOOOooOo atchoooooo acho achoooooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOOooO achOOoOoO achoooooo acho achOOoooo achooooo achOOOooO achOOoOoO achoooooo acho achOOoooO achooooo achOOoooo achoooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOoooO achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooO achooooo achOOoooo achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOooOO achOOoooo achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOOooO achoooo
+achoo achOOOooOo achOOOoOoO achOOoooOo achOOOOooO acho achoooooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOOooO achoooooo acho achOOoooo achooooo achOOoooO achOOoOoO achoooooo acho achOOoooo achooooo achOOooOo achoooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOOooo achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOOooo achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOoOOo achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOooOo achOOoOoO achoooo
+bless you
+achoo achOOoOoOo achOOooooO achOOooOoo achOOooOoO acho achoooooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOooOo achoooooo acho achOOoooo achooooo achOOoOOO achOOoOoO achoooooo acho achOOoooo achooooo achOOoOoO achoooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOOooO achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOoOoo achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOooOO achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOoooO achoooo
+achoo achOOOooOO achOOoOoOO achOOOOooO atishooo achOOoooOo achOOoOOoo achOOOoOoO achOOooOoO acho achoooooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOooOO achoooooo acho achOOoooo achooooo achOOoOoO achoooooo acho achOOoooO achooooo achOOoooo achoooo achoooooo acho achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOOooo achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOOooO achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOOooo achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOooOO achoooo
+achoo kerchooooo achOOoOOoo achOOoOOOO atchoooooo acho achoooooooo acho achOooooOO achOOoOooo achOOooOoO achOOoooOO achOOoOoOO achOOooOoO achOOOooOo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOOooo achOOoOoO achoooooo acho achOOoooo achooooo achOOOooo achOOoOoO achoooooo acho achOOoooo achooooo achOOOooo achOOoOoO achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOoooo achOOOooo achoooooo acho achOOoooo achooooo achOOoooo achOOOooo achoooooo acho achOOoooo achooooo achOOoooO achOOooOo achoooo achoooooo acho achOOOooOO achOOoOooO achOOOOoOo achOOooOoO achoooooooo achOOoooO achooooo achOOoooo achoooooo
+achoo achoo achoo achoo achoo achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO achoooooooo achOOoooo achooooo achOOOooO achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOooOo achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOoooO achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOoooO achOOooOo achoooo
+
+achoo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO acho achoooooooo acho hachoooooooo
+achoo achoo achOoOoooo achOOoOOoo achOOooooO achOOoOOOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOoooo achoooooo acho achOOoooo achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOoooO achoooooo acho achOOoooo achoooo achoooooo acho kerchooooo achOOoOOoo achOOoOOOO atchoooooo achoooo achoooooo
+achoo achoo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOoooO achooooo achOOooOo achoooooo acho achOOoooo achoooo achoooooo acho achOOoooO achooooo achOOooOo achoooooo acho achOOoOOoO achOOoOooO achOOOooOo achOOOooOo atchoooooo achoooo achoooooo
+achoo achoo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo hatchoooo achOOooOo achooooo achOOoOOo achoooooo acho achOOoooo achooooo achOOOooO achoooooo acho achOOoooO achooooo achOOoooo achoooo achoooooo acho achOOoooo achooooo achOOOooO achoooooo acho achOOooOOO achOOoOOOO achOOoOOoo achOOooOoo achoooo achoooooo
+achoo achoo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOooOo achooooo achOOoOoo achoooooo acho achOOoooo achooooo achOOOooo achoooooo acho achOOoooO achooooo achOOooOo achoooo achoooooo acho achOOoooo achooooo achOOOooo achoooooo acho achOOOooOo achOOOoOoO achOOoooOo achOOOOooO achoooo achoooooo
+achoo achoo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooO achooooo achOOooOo achoooooo acho achOOoooo achooooo achOOoOoo achOOoOoO achoooooo acho achOOooOo achooooo achOOoOOo achoooo achoooooo acho achOOoooo achooooo achOOoOoo achOOoOoO achoooooo acho achOOoOoOo achOOooooO achOOooOoo achOOooOoO achoooo achoooooo
+achoo achoo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo hatchoooo achOOoooO achooooo achOOoooO achoooooo acho achOOoooo achooooo achOOooOO achOOoOoO achoooooo acho achOOooOo achooooo achOOOooO achoooo achoooooo acho achOOoooo achooooo achOOooOO achOOoOoO achoooooo acho achOOOooOO achOOoOoOO achOOOOooO atishooo achOOoooOo achOOoOOoo achOOOoOoO achOOooOoO achoooo achoooooo
+achoo hachooooooooo
+achoo zdrowie acho achOOoOooO acho atchoo acho atishoooooo achooo achOOoooO achOOoooo achoooo achooooooo
+achoo achoo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO acho achoooooooo acho achOOoOooO acho hatchoooooo acho achOOoooO achOOoooo acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOoOoo achOOooooO achOOOoOoO
+achoo achoo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho achoooooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOoOoO acho hatchooo acho achOOoooo achooooo achOOoOoO acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOoooOO achOOoOOOO achOOOooOO achooo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO achoooo achoooooo acho achOOoooo achooooo achOOoOoO acho hatchooo acho achOOoooo achooooo achOOoOoO acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOoooOO achOOoOOOO achOOOooOO achooo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO acho hatchooo acho achOOooOo achooooo achOOoooO achoooo achoooooo
+achoo achoo achoo achoo achoo achOOoooo achooooo achOOoOoO acho hatchooo acho achOOoooo achooooo achOOoOoO acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOoooOO achOOoOOOO achOOOooOO achooo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO acho hatchooo acho achOOoOoo achooooo achOOooOo achoooo achoooo
+bless you
+achoo achoo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achooooo achOOooooO achOOOoooo achOOOoooo achOOooOoO achOOoOOOo achOOooOoo achooo achOoOooOO achOOOoooo achOOoOooo achOOooOoO achOOOooOo achOOooOoO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOoooOO achOOoOOOO achOOOooOO achooo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO achoooo acho hatchooooo acho achOOoOoo achooooo achOOooOo achoooooo acho achOOoooo achooooo achOOooOo achOOoOoO achoooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOOooOO atchoo achooo achOOooooO achOOoOOOo achOOooOOO achOOoOOoo achOOooOoO achoooo acho hatchooooo acho achOOoOoo achooooo achOOooOo acho hatchoooo acho achOOoooO achooooo achOOoooo achoooo achoooooo
+achoo achoo achoo achoo achoo achoo achoo acho acho achOOoooo achooooo achOOooOo achOOoOoO achoooooo acho achOooOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooooo acho achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo achoooooooo achOOoooo achooooo achOOoOOO achoooooo acho achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO achoooooooo achOOoOoO achOOoooo achoooooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOoooo achooooo achOOooOo achoooo achoooo achoooo
+
+achoo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO acho achoooooooo acho hachoooooooo
+achoo achoo achOooOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo hatchoooo achOOoOoO achoooooo acho achOOOooo achoooooo acho achOOoOOo achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooO achooooo achOOoooo achoooooo acho achOOoooo achooooo achOOOooO achOOooOo achoooooo acho achOOoooo achooooo achOOOooo achoooo achoooooo acho achOOoooo achooooo achOOOooO achoooo achoooooo
+achoo achoo achOooOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoOOo achoooooo acho achOOoOoO achoooooo acho achOOooOO achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOoOoO achoooooo acho achOOoooo achooooo achOOoOOo achoooooo acho achOOoooO achooooo achOOoooo achoooo achoooooo acho achOOoooo achooooo achOOoOOo achoooo achoooooo
+achoo achoo achOooOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOooOO achoooooo acho achOOOooo achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooO achooooo achOOoooo achoooooo acho achOOoooo achooooo achOOoOOo achoooooo acho achOOoooo achooooo achOOoOOO achoooo achoooooo acho achOOoooo achooooo achOOooOO achOOoOoO achoooo achoooooo
+achoo hachooooooooo
+achoo tissue acho achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO
+
+
+cough acho achOOOooOO achOOoOoOO achOOOOooO achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooooo
+achoo achOOOoOoo acho achoooooooo acho achOOoOOoO achOOooooO achOOOOooo achooo achOOoooo achooooo achOOoooo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achooooo achOOOOooO achoooo acho aitchoooooooo acho achOOoooo achooooo achOOoOoo achOOoOoO
+achoo tissue acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOoOOO achOOoOoO achoooooo acho achOOoooo achooooo achOOooOO achOOOooo achoooooo acho achOOoooo achooooo achOOooOo achOOooOo achoooo achooooo achOOoOOoo achOOooOoO achOOOooOo achOOOoooo achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achooooo achOOoooo achOOooOO achoooooo acho achOOoooo achooooo achOOoooo achOOoOOo achoooooo acho achOOoooo achooooo achOOooOo achOOooOo achoooo achoooooo acho achOOOoOoo achoooo
+
+
+cough acho achOOoOOOo achOOooOoO achOOooooO achOOOooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOoOooo achOOoOooO achOOOoOoo achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooooo
+bless you
+achoo achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOOoOoo achoooooo acho achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOoOOOO achOOoooOo achOOoOoOo acho achoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo atchoo kerchooooo achoooooo acho snot
+achoo zdrowie acho achOOoOOOO achOOoooOo achOOoOoOo acho atchoo acho achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achooooooo
+achoo achoo achOOOoOoo acho achoooooooo acho achOOoOOOO achOOoooOo achOOoOoOo achooooo kercho achOOooOoO achOOOooOo achOOOooOO achOOooOoO achOOoooOO achOOOoOoo achooo atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+achoo achoo salud acho achOOOoOoo acho atchoooooooo acho atchooooooo acho snot acho atchooooo acho achOOOoOoo acho aitcho acho achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOOoOoo achooooooo
+achoo achoo achoo achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOOoOoo achoooooo acho achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOoOOOO achOOoooOo achOOoOoOo acho achoooooooo acho achOOOoOoo achoooooo acho achOOoOOOO achOOoooOo achOOoOoOo
+achoo tissue acho achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOOoOoo achoooooo acho achOOoooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOoOOOO achOOoooOo achOOoOoOo
+
+
+cough acho atchoo atishooo achOOOooOO achOOoOooo achOOooooO achOOooOoo achOOoOOOO achOOOoOOO achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOOoooo achOOoOOOO kercho achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo atishooo achOOOoooo achOOoOOOO achOOOooOO achoooo achooooooo
+bless you
+achoo achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho achoooooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo atishooo achOOOoooo achOOoOOOO achOOOooOO acho hatchoooo acho achOOOoooo achOOoOOOO kercho
+achoo achOOooOoo atchoooooooo achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO acho achoooooooo acho achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo atishooooooo achOOooOOO achOOOoOoo achOOoOooo achooo achoooo
+achoo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo acho achoooooooo acho achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchooooo acho achooo achOOoooO acho hatchoooooo acho achOOooOoo atchoooooooo achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achoooo
+achoo zdrowie acho achOOoOOOO achOOoooOo achOOoOoOo acho atchoo acho achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achooooooo
+achoo achoo achOOOoOoo acho achoooooooo acho achOOoOOOO achOOoooOo achOOoOoOo achooooo kercho achOOooOoO achOOOooOo achOOOooOO achOOooOoO achOOoooOO achOOOoOoo achooo achOOOoooo achOOoOOOO kercho achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+achoo achoo salud acho achOOOoOoo acho atchoooooooo acho atchooooooo acho snot acho atchooooo acho achOOOoOoo acho aitcho acho achOOooOoo atchoooooooo achOOOoOoo achOOooooO achOOoOOOo achOOoooOO achOOooOoO achooooooo
+achoo achoo achoo tissue acho healthy
+bless you
+achoo tissue acho sick
+
+
+cough acho achOOOoOoo achOOOooOo achOOooooO achOOoooOO achOOooOoO achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO achoooooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooooo acho achOOooOoo achOOooOoO achOOOoooo achOOOoOoo achOOoOooo achoooooooo achOOoooo achoooo achooooooo
+achoo achOOOoOoo achoooooo acho achOOoOOOO achOOoooOo achOOoOoOo acho achoooooooo acho achOOoOOOo achOOooOoO achOOooooO achOOOooOo achOOooOoO achOOOooOO achOOOoOoo atishooo achOOoOooo achOOoOooO achOOOoOoo achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho atchoooooo achOOoOooO achOOooOOO atchoo achoooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+achoo salud acho achOOoOOOO achOOoooOo achOOoOoOo acho atchoooooooo acho snot achooooooo
+achoo achoo tissue acho achOOOooOO achOOoOoOO achOOOOooO achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo
+
+achoo achOOOoooo achOOoOOOO kercho acho achoooooooo acho atchoooooo achOOoOooO achOOooOOO atchoo acho hatchooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo acho hatchooooo acho achOOOoOoo
+achoo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo acho achoooooooo acho achOOoOOOO achOOoooOo achOOoOoOo achooooo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooo achOOOoooo achOOoOOOO kercho achoooo
+bless you
+achoo salud acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo acho aitchoo acho achOOoooo achooooooo
+achoo achoo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo acho achoooooooo acho hatchoooo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo
+achoo achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo acho achoooooooo acho achOOoOOOO achOOoooOo achOOoOoOo achooooo achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo
+achoo achOOoooOo ahchoooo achOOooOoO acho achoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo atishooo achOOooooO achOOOoOoo achooo achOOOoooo achOOoOOOO kercho achoooo
+achoo achOOoOOOo achOOOoOoO achOOooOoo achOOooOOO achOOooOoO achOOooOoo acho achoooooooo acho achOOOoooo achOOoOOOO kercho acho hatchooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo acho hatchooooo acho achOoooOoO achOoOoooo achOoOooOO achOooOooO achOooOOoo achOooOOOO achOooOOOo
+
+achoo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho achoooooooo acho achOOoooOo ahchoooo achOOooOoO acho hatchooooo acho achOOoooo achooooo achOOoooo achOOOooo
+achoo zdrowie acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho atchoo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO achooooooo
+bless you
+achoo achoo salud acho atchoo atishooo achOOOooOO achOOoOooo achOOooooO achOOooOoo achOOoOOOO achOOOoOOO achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOOo achOOOoOoO achOOooOoo achOOooOOO achOOooOoO achOOooOoo achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo achOOOoooo achOOoOOOO achOOOooOO achOOoOooO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooooo
+achoo achoo achoo ahchooooooooo
+achoo achoo achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho achoooooooo acho achooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo achOOOoooo achOOoOOOO achOOOooOO achOOoOooO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo acho hatchoooo acho achOOOoooo achOOoOOOO kercho achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+achoo achoo achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO acho achoooooooo acho achOOoOOoO achOOooooO achOOOOooo achooo achOOoooo achooooo achOOoooo achoooooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooo achoooo acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO
+achoo achoo achOOoOooo achOOooooO achOOoOOoo kerchooooo achOOOoOOO achOOooooO achOOOOooO acho achoooooooo acho achooo achOOOoOoo achOOoOOOO atishooo achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchoooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+achoo achoo achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo acho achoooooooo acho achOOoOOoO achOOooooO achOOOOooo achooo achOOoooo achooooo achOOoooo achoooooo acho achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achooooo achOOooOoo achOOoOOOO achOOOoOoo achooo achOOoOooo achOOooooO achOOoOOoo kerchooooo achOOOoOOO achOOooooO achOOOOooO achoooo achoooo acho aitchoooooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOOooOO achOOoOooo atchoo atchoo achOOooOoO achOOOooOO achOOOooOO acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo
+achoo achoo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho achoooooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho hatchooo acho achooo achOOoooOo ahchoooo achOOooOoO acho hatchooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achoooo acho hatchooooo acho achooo achOOooOoo salud kerchooooo achOOOoOoO achOOOooOO achOOooOoO acho hatchooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo kercho achOOooOoO achOOoOOOo achOOOooOO achOOoOooO achOOOoOoo achOOOOooO achoooo acho kerchoo
+achoo achoo achoo achoo achoo acho acho hatchooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho hatchooooo acho achooo achOOOooOO achOOOoooo achOOooOoO achOOoooOO achOOOoOoO achOOoOOoo achOOooooO achOOOooOo acho hatchooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achooooo kercho achOOooOoO achOOoOOOo achOOOooOO achOOoOooO achOOOoOoo achOOOOooO achoooo
+
+bless you
+achoo salud acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo acho aitchoo acho achOOoooo acho atchooooo acho achOOooOoo achOOooOoO achOOOoooo achOOOoOoo achOOoOooo acho aitcho acho achOooOOoO achOoooooO achOoOOooo atishooo achOoooOoo achOoooOoO achOoOoooo achOoOoOoo achOooOooo achooooooo
+achoo achoo achOOoooOo achOOoOOOO achOOOoOoO achOOoOOOo achOOoooOO achOOooOoO acho achoooooooo acho achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achooooo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achooo achOOoOOOo atchoooooo achOOoOOoO achOOooooO achOOoOOoo achoooo achooooo achOOoOOOo atchoooooo achOOoOOoO achooo achoooo
+achoo achoo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achOOooOoO achOOooOoo acho achoooooooo acho achOOOoOoo achOOOooOo achOOooooO achOOoooOO achOOooOoO achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO achoooooo acho achOOoOOOo achOOOoOoO achOOooOoo achOOooOOO achOOooOoO achOOooOoo achoooooo acho achOOoooOo achOOoOOOO achOOOoOoO achOOoOOOo achOOoooOO achOOooOoO achoooooo acho achOOooOoo achOOooOoO achOOOoooo achOOOoOoo achOOoOooo acho hatchooo acho achOOoooO achoooo
+achoo achoo achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho achoooooooo acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo acho hatchooooo acho achooo achOOoooO acho hatchoooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achoooo acho hatchooo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achOOooOoO achOOooOoo acho hatchooooo acho achOOoOOoO achOOooooO achOOOoOoo achOOooOoO achOOOooOo achOOoOooO achOOooooO achOOoOOoo achooooo achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo
+
+achoo kerchooooo achOOoOOOO achOOooOOO acho achoooooooo acho achOOoooO acho hatchoooo acho achOOoOOoO achOOooooO achOOOoOoo achOOoOooo achooooo achOOooOoO achOOOOooo achOOOoooo achooo hatchoooo achOOoOOoO achOOooooO achOOOOooo achooo achOOoooo achooooo achOOoooo achoooooo acho achOOOoOoo acho hatchoooo acho achOOoooO achOOoooo achoooo acho hatchooooo acho achOOoooo achooooo achOOoooo achOOoOoO achoooo
+achoo tissue acho achOOoooOO achOOoOOOO achOOoOOoo atchoooooo achooooo achOOoOOoo achOOooOoO achOOOooOo achOOOoooo achooo achOOOooOO achOOoOoOO achOOOOooO achooo achOOooOoo achOOoOooO achOOOooOo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo achoooo achoooooo acho kerchooooo achOOoOOOO achOOooOOO achoooo
+
+
+cough acho achOOOoOoo achOOoOOOO achOOoOOOo achOOooOoO atishooo achOOoOOoO achOOooooO achOOOoooo achooo achOOoooOO achoooo achooooooo
+bless you
+achoo cough acho achOOoooOO achOOoOooo achOOooooO achOOoOOOo achOOoOOOo achOOooOoO achOOoOOoo achooo achOOOoOOo achoooo achooooooo
+achoo achoo achOOOoOOo acho achoooooooo acho achOOoOOoO achOOooooO achOOOOooo achooo achOOoooo achooooo achOOoooo achoooooo acho achOOOoOOo achoooo
+achoo achoo achOOOoOOo acho achoooooooo acho achOOOoOOo acho hatchoooooo acho achooo achOOoooO acho hatchooo acho achOOOoOOo acho hatchooooo acho achOOoooo achooooo achOOooOO achOOoOoO achoooo
+achoo achoo tissue acho achOOoOOoO atchoo achooo achOOooOo achOOoOoO achOOoOoO achoooooo acho kercho achooo achOOooOo achOOoOoO achOOoOoO acho hatchooooo acho achOOOoOOo acho aitchoooooooo acho achooo achOOoooO acho hatchoooooo acho achOOooOo achooooo achOOooOo achoooo acho hatchooo acho achOOoooo achooooo achOOoOoO achoooo achoooo
+achoo tissue acho achOOoooOO achOOoOooo achOOooooO achOOoOOOo achOOoOOOo achOOooOoO achOOoOOoo achooo achOOoooOO achooooo achOOOOooo achoooo achoooooo acho achOOoooOO achOOoOooo achOOooooO achOOoOOOo achOOoOOOo achOOooOoO achOOoOOoo achooo achOOoooOO achooooo achOOOOooO achoooo achoooooo acho achOOoooOO achOOoOooo achOOooooO achOOoOOOo achOOoOOOo achOOooOoO achOOoOOoo achooo achOOoooOO achooooo achOOOOoOo achoooo
+
+
+cough acho achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO atishooo achOOOoooo achOOoOOOo achOOooOOO achooo achOOOoooo achOOooooO achOOOoOoo achOOoOooo achoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooo achooooooo
+achoo achOOOooOo achOOooooO achOOOoOOO acho achoooooooo acho achOOoooOo achooooooooo achooooooooo achooooo achOOoOoOo achOOoOOOO atchoo achooo achOOoooOo achooooooooo kerchoo achOOOOooo achOOoooo achOOoooo achooooooooo acho hatchooo acho achOOoooOo achOOOOooO achOOOoOoo achOOooOoO achOOOooOO achooo achOOOoOOo acho zdrowie acho achOOOoooo achOOOOooo acho atchoo acho achOOOooOo achOOoOOOO achOOOoOOO acho zdrowie acho achOOOoOOo acho atchoo acho achOOOoooo achOOOOooo achoooo acho zdrowie acho achOOOooOo achOOoOOOO achOOOoOOO acho atchoo acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooo
+
+bless you
+achoo cough acho achOOoooOO achOOoOooo achOOOoOoO achOOoOOOo achOOoOoOO achooo achOOoOoOO atchoo achOOooOoo achoooooo acho achOOooOoo achOOooooO achOOOoOoo achOOooooO achoooo achooooooo
+achoo achoo achOOoooOo achOOoOOOO achOOooOoo achOOOOooO acho achoooooooo acho achOOoOoOO atchoo achOOooOoo acho hatchooo acho achOOooOoo achOOooooO achOOOoOoo achOOooooO
+achoo achoo tissue acho atishooooooooo achOOOoOoO achOOoooOO achOOOoOoo achooooo achOOOoooo achOOooooO achOOoooOO achOOoOoOO achooo achooooooooo aitchoo achOooOooO achooooooooo achoooooo acho atishooooooo achooo achOOooOoo achOOooooO achOOOoOoo achOOooooO achoooo achoooo acho hatchooo acho achOOoooOo achOOoOOOO achOOooOoo achOOOOooO acho hatchooo acho atishooooooooo achOOOoOoO achOOoooOO achOOOoOoo achooooo achOOOoooo achOOooooO achOOoooOO achOOoOoOO achooo achooooooooo aitchoo achOooOooO achooooooooo achoooooo acho achOOOOoOo achOOoOOoo achOOoOooO achOOoooOo achooooo achOOoooOO achOOOooOo achOOoooOO achOOooOO achOOooOo achooo achOOoooOo achOOoOOOO achOOooOoo achOOOOooO achoooo achoooo
+
+achoo achOOoOooo achOOooOoO achOOooooO achOOooOoo achOOooOoO achOOOooOo acho achoooooooo acho atishooooooooo achOOOoOoO achOOoooOO achOOOoOoo achooooo achOOOoooo achOOooooO achOOoooOO achOOoOoOO achooo achooooooooo aitchoo achOooOooO achOooOooO achOooooOo achOooooOo achOooooOo achOooooOo achOooooOo achooooooooo achoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOooo achoooooo acho achOOooOo achoooooo acho achOOoooo achoooooo acho achOOoooo achoooooo acho achOOoooo achoooo
+achoo ahchooo acho achOOoOOOO achOOOoooo achOOooOoO achOOoOOOo achooo achOOOoooo achOOooooO achOOOoOoo achOOoOooo achoooooo acho achooooooooo achOOOoOOO achOOoooOo achooooooooo achoooo acho ahchoooo acho kerchooooo achooooooo
+achoo achoo kerchooooo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo achOOoooOo achooooooooo kerchoo achOOOOooo achOOOooo achOOOooO achOoOoooo achOooOOOo achOoooOOO kerchoo achOOOooOo kerchoo achOOoOOOo kerchoo achOOOOooo achOOoooO achOOooooO kerchoo achOOoOOOo achooooooooo achoooo
+achoo achoo kerchooooo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo achOOoooOO achOOoOooo achOOOoOoO achOOoOOOo achOOoOoOO achooo achOOoooOo achooooooooo achOooOooO achOooOooo achOoooOoo achOoOooOo achooooooooo achoooooo acho achOOoOooo achOOooOoO achOOooooO achOOooOoo achOOooOoO achOOOooOo achoooo achoooo
+bless you
+achoo achoo kerchooooo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo achOOoooOO achOOoOooo achOOOoOoO achOOoOOOo achOOoOoOO achooo achOOoooOo achooooooooo achOooOooO achOoooOoo achOoooooO achOoOoOoo achooooooooo achoooooo acho achOOOOoOo achOOoOOoo achOOoOooO achOOoooOo achooooo achOOoooOO achOOoOOOO achOOoOOoO achOOOoooo achOOOooOo achOOooOoO achOOOooOO achOOOooOO achooo achOOOooOo achOOooooO achOOOoOOO achoooooo acho achOOOooO achoooo achoooo achoooo
+achoo achoo kerchooooo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo achOOoooOO achOOoOooo achOOOoOoO achOOoOOOo achOOoOoOO achooo achOOoooOo achooooooooo achOooOooO achOoooOoO achOooOOOo achOoooOoo achooooooooo achoooooo acho achOOoooOo achooooooooo achooooooooo achoooo achoooo
+
+
+cough acho ahchoooo achOOoooOO achOOoOooO achOOoOooO atishooo achOOOoooo achOOOooOo achOOooOoO achOOOoOOo achOOoOooO achOOooOoO achOOOoOOO achooo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooooo acho achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo achOOOooOO achoooooooo achOOoOOO achOOooOo achoooo achooooooo
+achoo achOOOooOo achOOooooO achOOoOOoO achOOOoooo acho achoooooooo acho achooooooooo acho achooooo achooooooo aitchoooooo hatchooo hatchooooo atisho hatchooooooo atishoo achooooooooo
+achoo achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho achoooooooo acho atishooooooo achooo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooo achoooooo acho atishooooooo achooo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO hachoooooooo achOOoooo hachooooooooo achoooo
+achoo achOOOooOo achOOoOOOO achOOOoOOO achOOOooOO acho achoooooooo acho kercho achooo achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo achOOOooOO acho hatchooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho hatchoooooo acho achOOooOo achoooo
+achoo achOOoOOoo atchoo achOOooOoO achOOOooOO acho achoooooooo acho hachoooooooo hachooooooooo
+bless you
+achoo zdrowie acho achOOOooOo acho atchoo acho atishoooooo achooo achOOOooOo achOOoOOOO achOOOoOOO achOOOooOO achoooo achooooooo
+achoo achoo achOOOOooO acho achoooooooo acho kercho achooo achOOOooOo acho hatchooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchoooooo acho achOOOooOo achOOoOOOO achOOOoOOO achOOOooOO achoooo
+achoo achoo achOOoOOoo atchoo achOOooOoO acho achoooooooo acho achooooooooo achooooooooo
+achoo achoo zdrowie acho achOOoooOO acho atchoo acho atishoooooo achooo achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo achOOOooOO achoooo achooooooo
+achoo achoo achoo achOOOooOo achOOooOoO achOOooOoo achoooooo acho achOOooOOO achOOOooOo achOOooOoO achOOooOoO achOOoOOOo achoooooo acho achOOoooOo achOOoOOoo achOOOoOoO achOOooOoO acho achoooooooo acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO hachoooooooo achOOOOooO hachooooooooo hachoooooooo kercho achooo achOOoooOO acho hatchooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho hatchoooooo acho achOOoooOO achOOoOOOO achOOoOOoo achOOOoOoO achOOoOOoO achOOoOOOo achOOOooOO achoooo hachooooooooo
+achoo achoo achoo achOOoooOo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOoOOOo achOOooOoO achOOOooOO achOOOooOO acho achoooooooo acho achooo achOOoooo achooooo achOOooOo achOOOooO achOOOooO acho hatchooooo acho achOOOooOo achOOooOoO achOOooOoo acho hatchooo acho achOOoooo achooooo achOOoOoO achOOOooo achOOoOOO acho hatchooooo acho achOOooOOO achOOOooOo achOOooOoO achOOooOoO achOOoOOOo acho hatchooo acho achOOoooo achooooo achOOoooO achOOoooO achOOoOoo acho hatchooooo acho achOOoooOo achOOoOOoo achOOOoOoO achOOooOoO achoooo acho hatchoooooo acho achOOooOo achOOoOoO achOOoOoO
+achoo achoo achoo achOOoOOoo atchoo achOOooOoO acho aitchooooo acho achOOOooOo achOOooooO achOOoOOoO achOOOoooo hachoooooooo achOOoOOoO atchoo achooo atishooooooo achooo achOOOooOo achOOooooO achOOoOOoO achOOOoooo achoooo acho hatchoooo acho achOOoooO achoooooo acho kercho achooo achOOoooOo achOOOooOo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOoOOOo achOOooOoO achOOOooOO achOOOooOO acho hatchooooo acho atishooooooo achooo achOOOooOo achOOooooO achOOoOOoO achOOOoooo achoooo achoooo achoooo hachooooooooo
+bless you
+achoo achoo achOOoOOoo atchoo achOOooOoO achOOOooOO achooooo achOOooooO achOOOoooo achOOOoooo achOOooOoO achOOoOOOo achOOooOoo achooo achOOoOOoo atchoo achOOooOoO achoooo
+achoo tissue acho achooooooooo kerchoo achOOoOOOo achooooooooo achooooo achOOoOoOo achOOoOOOO atchoo achooo achOOoOOoo atchoo achOOooOoO achOOOooOO achoooo
+
+
+cough acho achOOOooOo achOOooOoO achOOoOOOo achOOooOoo achOOooOoO achOOOooOo achooo achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO achoooo achooooooo
+achoo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO acho achoooooooo acho achOOoooOo achOOOoOoO achOOoOooO achOOoOOoo achOOooOoo atishooo achOOOooOO achOOoooOO achOOooOoO achOOoOOOo achOOooOoO achooo achoooo
+achoo achOOoooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO acho achoooooooo acho achOooooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO achooo achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOooOO achooooo achOOooOo achoooooo acho achOOOooO achooooo achOOoOoO achoooo achoooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achOOoooo achoooooo acho achOOoooo achooooo achOOOooO achoooooo acho achOOoooo achoooo achoooooo acho kerchooooo achOOoOOOO achOOOoOOo achoooooooo achOOoOoo achOOoOoO achoooooo acho ahchoooo achOOOoooo achOOooOoO achOOoooOO achOOOoOoo achoooooooo achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho hatchoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooo
+achoo achOOOooOo achOOoOOOo achOOooOOO acho achoooooooo acho achOOOooOo atchooooo achOOoOOOO achOOoOOoO achooooo achOoOooOo atchooooo achOOoOOOO achOOoOOoO achooo achOOoOoo achOOooOo achoooo
+achoo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO acho achoooooooo acho hachoooooooo hachooooooooo
+bless you
+achoo achOOOooOO achOOOoOoo achOOooooO achOOOooOo achOOOoOoo acho achoooooooo acho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooooo achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooo achoooo
+achoo zdrowie acho achOOoOoOo acho atchoo acho atishoooooo achooo achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooo achooooooo
+achoo achoo achOOOooOo achOOoOOOO achOOOoOOO acho achoooooooo acho hachoooooooo hachooooooooo
+achoo achoo zdrowie acho achOOoOooO acho atchoo acho atishoooooo achooo achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooo achooooooo
+achoo achoo achoo achOOOoOoo achOOoOOOO achOOOoOoo achOOooooO achOOoOOoo acho achoooooooo acho achOoOoOOo achOOooOoO achOOoooOO achooo achoooo
+achoo achoo achoo zdrowie acho atishooo acho atchoo acho atishoooooo achooo achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO achoooo achooooooo
+achoo achoo achoo achoo achOOOoOoO acho achoooooooo acho achooo achooo achOOoOooO acho hatchooo acho achOOOooOo achOOoOOOo achOOooOOO achooooo achOOOooOo atchooooo achOOoOOOO achOOoOOoO achooo achoooo achoooo acho hatchoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooo acho hatchooooo acho achOOooOo acho hatchoooo acho achOOoooO
+bless you
+achoo achoo achoo achoo achOOOoOOo acho achoooooooo acho achOOoooO acho hatchoooo acho achooo achooo achOOoOoOo acho hatchooo acho achOOOooOo achOOoOOOo achOOooOOO achooooo achOOOooOo atchooooo achOOoOOOO achOOoOOoO achooo achoooo achoooo acho hatchoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooo acho hatchooooo acho achOOooOo
+achoo achoo achoo achoo achOOOoOoo achOOoOOOO achOOOoOoo achOOooooO achOOoOOoo acho achoooooooo acho achOOOoOoo achOOoOOOO achOOOoOoo achOOooooO achOOoOOoo acho hatchooo acho achOOOoOoo achOOOooOo achOOooooO achOOoooOO achOOooOoO achooo achOOoOOOO achOOoooOo achOOoOoOo achOOooOoO achOOoooOO achOOOoOoo achOOOooOO achoooooo acho achOOoOOoo achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achOOOooOO achoooooo acho achOOoooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO achooooo achOOooOoO achOOOOooO achOOooOoO achoooooo acho achOOoooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO achooooo achOOOooOo achOOooooO achOOOOooO achooo achOOOoOoO achoooooo acho achOOOoOOo achoooo achoooo
+achoo achoo achoo achOOOooOo achOOoOOOO achOOOoOOO achooooo achOOooooO achOOOoooo achOOOoooo achOOooOoO achOOoOOOo achOOooOoo achooo achOOOoOoo achOOoOOOO achOOoOOOo achOOooOoO atishooo achOOoOOoO achOOooooO achOOOoooo achooo achOOOoOoo achOOoOOOO achOOOoOoo achOOooooO achOOoOOoo acho hatchooooo acho achooo achOOoooO acho hatchoooooo acho achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO achoooo achoooo achoooo
+achoo achoo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achooooo achOOooooO achOOOoooo achOOOoooo achOOooOoO achOOoOOOo achOOooOoo achooo achOOOooOo achOOoOOOO achOOOoOOO achoooo
+achoo achoo achOOooOoo achOOoOOOO achOOoOOOo achOOooOoO acho achoooooooo acho achooo achOOoOoOo acho hatchooo acho achOOoooO achoooo acho hatchoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo
+achoo achoo achOOooOoO achOOoOOoo achOOooooO achOOOoooo achOOOooOO achOOooOoO achOOooOoo acho achoooooooo acho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooooo achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooo achoooo acho hatchoooo acho achOOOooOO achOOOoOoo achOOooooO achOOOooOo achOOOoOoo
+achoo achoo achOOoooOo achOOooooO achOOOooOo acho achoooooooo acho achooooooooo atisho achooooooooo acho hatchooooo acho kercho achooo achOOooOoo achOOoOOOO achOOoOOOo achOOooOoO acho hatchooooo acho achOOooOO achOOoooo achoooo
+bless you
+achoo achoo achOOOooOO achOOOOooO achOOOooOO achooooo achOOOooOO achOOOoOoo achOOooOoo achOOooOoO achOOOooOo achOOOooOo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo kerchooooo achooooooooo kerchoo achOOOooOo acho acho achOOOooOo achOOooOoO achOOoOOOo achOOooOoo achOOooOoO achOOOooOo atchoo achOOooOOO acho hachoooooooo hatcho achOOoooOo achOOooooO achOOOooOo achooooooo aitcho achOOooOO achOOoooo hatchoo hachooooooooo acho hatcho achOOooOoo achOOoOOOO achOOoOOOo achOOooOoO achooooooo achOOoOoO achooooo achOOoooO hatchooooooo hatchoo acho acho hatcho achOOooOoO achOOoOOoo achOOooooO achOOOoooo achOOOooOO achOOooOoO achOOooOoo achooooooo achOOoOoO achooooo achOOoooO kerchooooo hatchoo achOOOooOO achooooooooo achoooo
+achoo achOOOooOO achOOOOooO achOOOooOO achooooo achOOOooOO achOOOoOoo achOOooOoo achOOooOoO achOOOooOo achOOOooOo achooooo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO achooo achooooooooo kerchoo achOOoOOOo achooooooooo achoooo
+achoo tissue acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO
+
+
+cough acho achOOoOOoO achOOooooO atchoo achooo achoooo achooooooo
+achoo achOOooooO achOOOooOo achOOooOOO achOOOooOO acho achoooooooo acho achOOOooOO achOOOOooO achOOOooOO achooooo achOOooooO achOOOooOo achOOooOOO achOOOoOOo hachoooooooo achOOoooO achooooooo hachooooooooo
+achoo achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho achoooooooo acho kercho achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO hachoooooooo achOOoooo hachooooooooo achoooo acho salud acho atishooooooo achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO achoooo acho aitchoo acho achOOoooo acho sante acho achOOoOOo achOOoOoo achOOoooo
+achoo achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho achoooooooo acho kercho achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO hachoooooooo achOOoooO hachooooooooo achoooo acho salud acho atishooooooo achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO achoooo acho aitchoo acho achOOoooO acho sante acho achOOooOO achOOoOOo achOOoooo
+bless you
+achoo achOOoOOOO achOOOoOoO achOOOoOoo acho achoooooooo acho achOOooooO achOOOooOo achOOooOOO achOOOooOO hachoooooooo achOOooOo hachooooooooo acho salud acho atishooooooo achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO achoooo acho aitchoo acho achOOooOo acho sante acho achooooooooo achOOOooOo achOOooOoO achOOoOOOo achOOooOoo achOOooOoO achOOOooOo achooooo achOOOoooo achOOoOOOo achOOooOOO achooooooooo
+achoo achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO acho achoooooooo acho kercho achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO hachoooooooo achOOooOO hachooooooooo achoooo acho salud acho atishooooooo achooo achOOooooO achOOOooOo achOOooOOO achOOOooOO achoooo acho aitchoo acho achOOooOO acho sante acho achOOooOo
+
+achoo gesundheit achooo kerchooooo achooooooooo achOoOooOo achOOooooO achOOOOooO acho achOOOoOoo achOOOooOo achOOooooO achOOoooOO atchoo achOOooOOO acho achOOooooO acho hatcho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo hatchoo achOOOOooo hatcho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo hatchoo acho achOOoOooO achOOoOOoO achOOooooO achOOooOOO achOOooOoO achoooooo acho hatcho achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO hatchoo acho achOOOooOo achOOooooO achOOOOooO achOOOooOO acho achOOOoooo achOOooOoO achOOOooOo acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achoooooo acho achooooooooo
+achoo achoo acho acho kerchooooo achooooooooo achOOOoOoO achOOOoooo acho achOOOoOoo achOOoOOOO acho hatcho achOooOOoO achOoooooO achOoOOooo atishooo achOoooOoo achOoooOoO achOoOoooo achOoOoOoo achOooOooo hatchoo acho achOOOooOo achOOooOoO kerchooooo achOOoOOoo achOOooOoO achOOoooOO achOOOoOoo achOOoOooO achOOoOOOO achOOoOOOo acho achOOoooOo achOOoOOOO achOOOoOoO achOOoOOOo achOOoooOO achOOooOoO achOOOooOO achooooooooo achoooo
+achoo achOOOooOO achOOOoOoo achOOooooO achOOOooOo achOOOoOoo achOOooOoO achOOooOoo acho achoooooooo acho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooooo achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooo achoooo
+achoo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO acho achoooooooo acho achOOOooOo achOOooOoO achOOoOOOo achOOooOoo achOOooOoO achOOOooOo achooo achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO achoooo
+achoo achOOOoOOO achOOOooOo achOOoOooO achOOOoOoo achOOooOoO atishooo achOOOoooo achOOoOOOo achOOooOOO achooo achOOoOOOO achOOOoOoO achOOOoOoo achoooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo achoooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo achoooooo acho achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooo
+achoo gesundheit achooo ahchoooo achOOoooOO achOOoOooO achOOoOooO atishooo achOOOoooo achOOOooOo achOOooOoO achOOOoOOo achOOoOooO achOOooOoO achOOOoOOO achooo achOOOoooo achOOoOooO achOOOOooo achOOooOoO achOOoOOoo achOOOooOO achoooo achoooo
+bless you
+achoo achOOOooOo achOOooooO achOOOOooO achOOOooOO acho achoooooooo acho achOOOoOOO achOOoOooO achOOooOoo achOOOoOoo achOOoOooo acho hatchooooo acho achOOoOooo achOOooOoO achOOoOooO achOOooOOO achOOoOooo achOOOoOoo acho hatchooooo acho achOOOooOO achOOooooO achOOoOOoO achOOOoooo achOOoOOoo achOOooOoO achOOOooOO
+achoo gesundheit achooo kerchooooo achooooooooo achOoOooOO achOOooooO achOOOoOOo achOOooOoO achOOooOoo acho hatcho achOOoOOOO achOOOoOoO achOOOoOoo hatchoo achooooooo acho hatcho achOOOooOo achOOooooO achOOOOooO achOOOooOO achooooooo achoooooo hatchoo acho achOOoooOO achOOooooO achOOoOOoO achOOooOoO achOOOooOo achOOooooO acho achOOOooOo achOOooooO achOOOOooO achOOOooOO acho atchoo acho hatcho achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooooo achOOOoOoo achOOoOooO achOOoOOoO achOOooOoO achooo achoooo acho hatchoooo acho achOOOooOO achOOOoOoo achOOooooO achOOOooOo achOOOoOoo achOOooOoO achOOooOoo achooooooo achooooo achOOoooO kerchooooo hatchoo achOOOooOO achooooooooo achoooo
+
+
+salud acho atishoooo acho hatchoooooooo acho achooooooooo atishooooo achooooooooo achooooooo
+achoo achOOoOOoO achOOooooO atchoo achooo achoooo
+sorry everyone
+</script>
+<script type="text/plain" id="ex-broken">gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOoooO achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOooOo achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOooOO achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOoOoo achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOoOoO achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOoOOo achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOoOOO achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOOooo achooooooooo achoooo
+gesundheit achooo achooooooooo achOOOooOO achOOoOOOo achOOooOoO achOOooOoO achOOOOoOo achOOooOoO acho achOOoOOOo achOOOoOoO achOOoOOoO achOOoooOo achOOooOoO achOOOooOo acho achOOOooO achooooooooo achoooo
+sorry everyone
+</script>
+
+<script type="text/plain" id="py-setup">
+import sys, os
+sys.path.insert(0, "/achoo")
+os.chdir("/work")
+import achoo
+
+def _convert(kind, text):
+    try:
+        if kind == "sneezify":
+            compile(text, "your Python", "exec")
+            return {"ok": True, "text": achoo.sneezify(text)}
+        return {"ok": True, "text": achoo.translate(text, "program.ach")}
+    except achoo.SneezeError as e:
+        return {"ok": False, "text": "SneezeError: " + (e.msg or str(e))}
+    except SyntaxError as e:
+        return {"ok": False, "text": f"That Python has a SyntaxError on line {e.lineno}: {e.msg}"}
+    except Exception as e:
+        return {"ok": False, "text": type(e).__name__ + ": " + str(e)}
+
+def _run(code, args):
+    for name in os.listdir("/work"):
+        if os.path.isfile(name):
+            os.remove(name)
+    with open("program.ach", "w", encoding="utf-8") as f:
+        f.write(code)
+    sys.argv = ["achoo.py", "program.ach", *args]
+    status = "ok"
+    try:
+        achoo.main()
+    except SystemExit as exit_signal:
+        if isinstance(exit_signal.code, str):
+            print(exit_signal.code, file=sys.stderr)
+        if exit_signal.code:
+            status = "crash"
+    sys.stdout.flush()
+    sys.stderr.flush()
+    images = [name for name in os.listdir("/work") if name.lower().endswith((".png", ".gif", ".jpg", ".jpeg", ".bmp"))]
+    return {"images": images, "status": status}
+</script>
+
+<script type="text/plain" id="worker-src">
+let py, ready;
+const decoder = new TextDecoder();
+function stream(kind) {
+  return { write(buffer) { postMessage({ type: "out", kind, text: decoder.decode(buffer, { stream: true }) }); return buffer.length; } };
+}
+async function boot(request) {
+  importScripts(request.pyodide + "pyodide.js");
+  py = await loadPyodide({ indexURL: request.pyodide });
+  py.FS.mkdirTree("/achoo");
+  py.FS.writeFile("/achoo/achoo.py", request.source);
+  py.FS.mkdirTree("/work");
+  await py.runPythonAsync(request.setup);
+  postMessage({ type: "ready" });
+}
+function runProgram(request) {
+  const answers = request.stdin.length ? request.stdin.split("|") : [];
+  let next = 0;
+  py.setStdin({ isatty: false, stdin: () => {
+    if (next >= answers.length) return undefined;
+    const answer = answers[next++];
+    postMessage({ type: "out", kind: "in", text: answer + "\n" });
+    return answer;
+  } });
+  py.setStdout(stream("out"));
+  py.setStderr(stream("err"));
+  const outcome = py.globals.get("_run")(request.code, py.toPy(request.args)).toJs({ dict_converter: Object.fromEntries });
+  const files = outcome.images.map((name) => ({ name, bytes: py.FS.readFile("/work/" + name) }));
+  postMessage({ type: "done", files, status: outcome.status });
+}
+onmessage = async (event) => {
+  const request = event.data;
+  try {
+    if (request.type === "boot") { ready = boot(request); await ready; return; }
+    await ready;
+    if (request.type === "convert") {
+      const converted = py.globals.get("_convert")(request.kind, request.text).toJs({ dict_converter: Object.fromEntries });
+      postMessage({ type: "converted", id: request.id, ok: converted.ok, text: converted.text });
+    } else if (request.type === "run") {
+      runProgram(request);
+    }
+  } catch (failure) {
+    postMessage({ type: "fatal", text: String((failure && failure.message) || failure) });
+  }
+};
+</script>
+
+<script>
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+const SAVED_KEY = "achoo-program";
+const MUTED_KEY = "achoo-muted";
+const $ = (id) => document.getElementById(id);
+const textOf = (id) => document.getElementById(id).textContent;
+const ACHOO_PY = textOf("src-achoo");
+const SNEEZE_TABLE = JSON.parse(textOf("sneeze-table"));
+const MEANINGS = new Map(SNEEZE_TABLE.map(([word, piece]) => [word, piece]));
+const REPLY_WORDS = new Set(SNEEZE_TABLE.filter(([, , reply]) => reply).map(([word]) => word));
+const SPELLED = /^achO[oO]*$/;
+const STEMS = ["ach", "atch", "ahch", "hach", "hatch", "aitch", "atish", "kerch"];
+const EXAMPLES = {
+  hello_world: { file: "hello_world.ach" },
+  patient: { file: "patient.ach", stdin: "Ada" },
+  fizzbuzz: { file: "fizzbuzz.ach" },
+  guess: { file: "guess.ach", stdin: "50|75|62|56|59|60|61" },
+  calculator: { file: "calculator.ach", stdin: "12*7|2**10|(3+4)/2|7/0" },
+  mandelbrot: { file: "mandelbrot.ach" },
+  raytracer: { file: "raytracer.ach", args: "240 135 render.png 1" },
+  broken: { file: "forgot_to_bless.ach" },
+};
+const VIEW_NAMES = { run: "ACHOO Interpreter", learn: "Learn ACHOO - Help", sneezes: "Sneeze table", convert: "Convert Python" };
+
+let worker;
+let booted = false;
+let convertId = 0;
+const pendingConvert = new Map();
+let fileName = "program.ach";
+let fileHandle = null;
+let unsaved = false;
+let storageWarned = false;
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    if (!storageWarned) toast("this browser won't let ACHOO remember things");
+    storageWarned = true;
+  }
+}
+
+function toast(message) {
+  const box = $("toast");
+  box.textContent = message;
+  box.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove("show"), 2200);
+}
+
+function setStatus(state, message) {
+  const tag = { ready: ["[ OK ]", "#007000"], err: ["[FAIL]", "#c00000"] }[state] || ["[WAIT]", "#806000"];
+  $("dot").textContent = tag[0];
+  $("dot").style.color = tag[1];
+  $("status").textContent = message;
+}
+function setReady(on) {
+  ["run", "debug", "sneezify", "unsneezify"].forEach((id) => ($(id).disabled = !on));
+}
+
+function startWorker() {
+  booted = false;
+  setReady(false);
+  setStatus("busy", "waking up the interpreter (downloading Python, first time only)...");
+  worker = new Worker(URL.createObjectURL(new Blob([textOf("worker-src")], { type: "text/javascript" })));
+  worker.onmessage = onWorker;
+  worker.onerror = (failure) => setStatus("err", "the interpreter caught a cold: " + (failure.message || "could not start"));
+  worker.postMessage({ type: "boot", pyodide: PYODIDE, source: ACHOO_PY, setup: textOf("py-setup") });
+}
+
+function onWorker(event) {
+  const message = event.data;
+  if (message.type === "ready") {
+    booted = true;
+    setReady(true);
+    setStatus("ready", "interpreter ready. bless you.");
+  } else if (message.type === "out") {
+    writeOut(message.text, message.kind);
+  } else if (message.type === "done") {
+    finishRun();
+    message.files.forEach((file) => showImage(file.name, file.bytes));
+    if (message.status !== "ok") playSound("error");
+  } else if (message.type === "converted") {
+    const resolve = pendingConvert.get(message.id);
+    pendingConvert.delete(message.id);
+    if (resolve) resolve(message);
+  } else if (message.type === "fatal") {
+    finishRun();
+    writeOut("\n" + message.text + "\n", "err");
+  }
+}
+
+let runStart = 0;
+let timerHandle = null;
+let outLine = null;
+
+function addPromptMark() {
+  const mark = document.createElement("span");
+  mark.className = "prompt";
+  mark.textContent = "> ";
+  $("output").appendChild(mark);
+}
+function clearOut() {
+  $("output").textContent = "";
+  $("images").textContent = "";
+  outLine = null;
+  addPromptMark();
+}
+function writeOut(chunk, kind) {
+  const out = $("output");
+  for (const part of chunk.split(/(\r|\n)/)) {
+    if (!part) continue;
+    if (part === "\n") {
+      outLine = null;
+      out.appendChild(document.createTextNode("\n"));
+      addPromptMark();
+      continue;
+    }
+    if (part === "\r") {
+      if (outLine) outLine.textContent = "";
+      continue;
+    }
+    if (!outLine || outLine.dataset.kind !== kind) {
+      outLine = document.createElement("span");
+      outLine.dataset.kind = kind;
+      if (kind !== "out") outLine.className = kind;
+      out.appendChild(outLine);
+    }
+    outLine.textContent += part;
+  }
+  out.scrollTop = out.scrollHeight;
+}
+function showImage(name, bytes) {
+  const mime = name.endsWith(".gif") ? "image/gif" : /\.jpe?g$/.test(name) ? "image/jpeg" : name.endsWith(".bmp") ? "image/bmp" : "image/png";
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const figure = document.createElement("figure");
+  const image = document.createElement("img");
+  image.src = url;
+  image.alt = "Image saved by the program";
+  const caption = document.createElement("figcaption");
+  caption.textContent = name + " · ";
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.textContent = "download";
+  caption.appendChild(link);
+  figure.append(image, caption);
+  $("images").appendChild(figure);
+}
+
+function classify(word, line, before) {
+  const said = line.trim().split(/\s+/).join(" ").toLowerCase();
+  if (said === "bless you") return "t-bless";
+  if (said === "sorry everyone") return "t-sorry";
+  if (word === "sniff" || before.split(/\s+/).includes("sniff")) return "t-comment";
+  if (SPELLED.test(word)) return "t-letter";
+  if (REPLY_WORDS.has(word)) return "t-reply";
+  if (MEANINGS.has(word)) return "t-piece";
+  return "t-bad";
+}
+function showPiece(piece) {
+  const names = { " ": "a space", "    ": "4 spaces (indentation)", "\t": "a tab", "\n": "a new line" };
+  return names[piece] || `"${piece}"`;
+}
+function describe(word, kind) {
+  if (kind === "t-bless") return "bless you: keeps the interpreter happy. It needs one after every 7 statements.";
+  if (kind === "t-sorry") return "sorry everyone: the apology every program has to end with.";
+  if (kind === "t-comment") return word === "sniff" ? "sniff: starts a comment. The rest of this line is ignored." : "Part of a comment. ACHOO ignores it.";
+  if (kind === "t-letter") {
+    const bits = word.slice(3).replaceAll("o", "0").replaceAll("O", "1");
+    const code = parseInt(bits, 2);
+    return `${word} = ${bits} in binary = character ${code} = ${showPiece(String.fromCodePoint(code))}`;
+  }
+  if (kind === "t-reply") return `${word}: reply word for ${showPiece(MEANINGS.get(word))}`;
+  if (kind === "t-piece") {
+    const stem = STEMS.filter((candidate) => word.startsWith(candidate)).sort((a, b) => b.length - a.length)[0];
+    const stretch = word.length - stem.length;
+    return `${word}: ${stem}oo group, ${stretch} o${stretch === 1 ? "" : "'s"} = ${showPiece(MEANINGS.get(word))}`;
+  }
+  return `${word} is not a sneeze. The program will crash here.`;
+}
+
+let highlightQueued = false;
+function highlight() {
+  if (highlightQueued) return;
+  highlightQueued = true;
+  requestAnimationFrame(() => {
+    highlightQueued = false;
+    const fragment = document.createDocumentFragment();
+    let sneezes = 0;
+    $("code").value.split("\n").forEach((line, index) => {
+      if (index) fragment.appendChild(document.createTextNode("\n"));
+      let before = "";
+      for (const part of line.split(/(\s+)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) {
+          fragment.appendChild(document.createTextNode(part));
+          before += part;
+          continue;
+        }
+        const span = document.createElement("span");
+        span.className = classify(part, line, before);
+        before += part;
+        span.textContent = part;
+        fragment.appendChild(span);
+        if (!["t-bless", "t-sorry", "t-comment"].includes(span.className)) sneezes++;
+      }
+    });
+    fragment.appendChild(document.createTextNode("\n"));
+    $("hl").replaceChildren(fragment);
+    $("hl").scrollTop = $("code").scrollTop;
+    $("count").textContent = sneezes.toLocaleString() + " sneezes";
+  });
+}
+
+let hoverQueued = false;
+let hoverPoint = null;
+function sneezeAt(x, y) {
+  const layer = $("hl");
+  const code = $("code");
+  layer.style.pointerEvents = "auto";
+  code.style.pointerEvents = "none";
+  const element = document.elementFromPoint(x, y);
+  layer.style.pointerEvents = "";
+  code.style.pointerEvents = "";
+  return element && element.parentElement === layer && element.tagName === "SPAN" ? element : null;
+}
+function hideTip() {
+  $("tip").hidden = true;
+}
+function updateTip() {
+  hoverQueued = false;
+  if (!hoverPoint) return;
+  const span = sneezeAt(hoverPoint.x, hoverPoint.y);
+  if (!span) {
+    hideTip();
+    return;
+  }
+  const tip = $("tip");
+  tip.textContent = describe(span.textContent, span.className);
+  tip.hidden = false;
+  const left = Math.min(hoverPoint.x + 14, window.innerWidth - tip.offsetWidth - 8);
+  const top = hoverPoint.y + 20 + tip.offsetHeight > window.innerHeight - 40 ? hoverPoint.y - tip.offsetHeight - 10 : hoverPoint.y + 20;
+  tip.style.left = Math.max(8, left) + "px";
+  tip.style.top = top + "px";
+}
+$("code").addEventListener("mousemove", (event) => {
+  hoverPoint = { x: event.clientX, y: event.clientY };
+  if (!hoverQueued) {
+    hoverQueued = true;
+    requestAnimationFrame(updateTip);
+  }
+});
+$("code").addEventListener("mouseleave", () => {
+  hoverPoint = null;
+  hideTip();
+});
+
+function explainCaret() {
+  const code = $("code");
+  const text = code.value;
+  const caret = code.selectionStart;
+  let start = caret;
+  let end = caret;
+  while (start > 0 && !/\s/.test(text[start - 1])) start--;
+  while (end < text.length && !/\s/.test(text[end])) end++;
+  if (start === end) return;
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const lineEnd = text.indexOf("\n", end);
+  const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
+  const word = text.slice(start, end);
+  $("meaning").textContent = describe(word, classify(word, line, text.slice(lineStart, start)));
+}
+$("code").addEventListener("click", explainCaret);
+$("code").addEventListener("keyup", (event) => {
+  if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") explainCaret();
+});
+$("code").addEventListener("input", () => {
+  highlight();
+  hideTip();
+  markUnsaved();
+});
+$("code").addEventListener("scroll", () => {
+  $("hl").scrollTop = $("code").scrollTop;
+  hideTip();
+});
+
+function updateTitle() {
+  $("winTitle").textContent = `${fileName}${unsaved ? " *" : ""} - ACHOO Interpreter`;
+}
+let rememberTimer = null;
+function remember() {
+  clearTimeout(rememberTimer);
+  rememberTimer = setTimeout(() => {
+    writeStorage(SAVED_KEY, JSON.stringify({ name: fileName, code: $("code").value, unsaved }));
+  }, 300);
+}
+function markUnsaved() {
+  if (!unsaved) {
+    unsaved = true;
+    updateTitle();
+  }
+  $("example").value = "";
+  remember();
+}
+function setProgram(name, code, handle, isUnsaved) {
+  fileName = name;
+  fileHandle = handle;
+  unsaved = isUnsaved;
+  $("code").value = code;
+  $("code").scrollTop = 0;
+  updateTitle();
+  highlight();
+  clearOut();
+  $("timer").textContent = "ready";
+  remember();
+}
+function okToDiscard() {
+  return !unsaved || window.confirm(`Throw away the unsaved sneezes in ${fileName}?`);
+}
+
+function loadExample(name) {
+  const example = EXAMPLES[name];
+  if (!okToDiscard()) {
+    $("example").value = "";
+    return;
+  }
+  setProgram(example.file, textOf("ex-" + name).replace(/^\n/, ""), null, false);
+  $("args").value = example.args || "";
+  $("stdin").value = example.stdin || "";
+  $("example").value = name;
+}
+
+function newFile() {
+  if (!okToDiscard()) return;
+  setProgram("untitled.ach", "\nsorry everyone\n", null, false);
+  $("args").value = "";
+  $("stdin").value = "";
+  $("example").value = "";
+  $("code").focus();
+}
+async function openFile() {
+  if (!okToDiscard()) return;
+  if (!window.showOpenFilePicker) {
+    $("openInput").click();
+    return;
+  }
+  let handle;
+  try {
+    [handle] = await window.showOpenFilePicker({ types: [{ description: "ACHOO programs", accept: { "text/plain": [".ach", ".achoo"] } }] });
+  } catch (problem) {
+    if (problem.name !== "AbortError") toast("couldn't open that file: " + problem.message);
+    return;
+  }
+  const file = await handle.getFile();
+  setProgram(file.name, await file.text(), handle, false);
+  $("example").value = "";
+}
+$("openInput").addEventListener("change", async () => {
+  const file = $("openInput").files[0];
+  if (!file) return;
+  setProgram(file.name, await file.text(), null, false);
+  $("example").value = "";
+  $("openInput").value = "";
+});
+async function writeToHandle(handle) {
+  const writable = await handle.createWritable();
+  await writable.write($("code").value);
+  await writable.close();
+  unsaved = false;
+  updateTitle();
+  remember();
+  toast("saved " + fileName);
+}
+function download(name, body) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+async function saveFileAs() {
+  if (!window.showSaveFilePicker) {
+    const name = window.prompt("Save as:", fileName);
+    if (!name) return;
+    fileName = name.endsWith(".ach") ? name : name + ".ach";
+    download(fileName, $("code").value);
+    unsaved = false;
+    updateTitle();
+    remember();
+    return;
+  }
+  let handle;
+  try {
+    handle = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "ACHOO programs", accept: { "text/plain": [".ach", ".achoo"] } }] });
+  } catch (problem) {
+    if (problem.name !== "AbortError") toast("couldn't save there: " + problem.message);
+    return;
+  }
+  fileHandle = handle;
+  fileName = handle.name;
+  await writeToHandle(handle);
+}
+async function saveFile() {
+  if (!fileHandle) {
+    await saveFileAs();
+    return;
+  }
+  try {
+    await writeToHandle(fileHandle);
+  } catch (problem) {
+    toast("couldn't save " + fileName + ": " + problem.message);
+  }
+}
+
+const FILE_ACTIONS = { new: newFile, open: openFile, save: saveFile, saveAs: saveFileAs };
+const MNEMONICS = { n: "new", o: "open", s: "save", a: "saveAs" };
+function setFileMenu(open) {
+  $("fileMenu").hidden = !open;
+  $("fileMenuButton").setAttribute("aria-expanded", String(open));
+  if (open) $("fileMenu").querySelector("button").focus();
+}
+function runFileAction(action) {
+  setFileMenu(false);
+  FILE_ACTIONS[action]();
+}
+$("fileMenuButton").addEventListener("click", () => setFileMenu($("fileMenu").hidden));
+$("fileMenu").addEventListener("click", (event) => {
+  const item = event.target.closest("button[data-action]");
+  if (item) runFileAction(item.dataset.action);
+});
+$("fileMenu").addEventListener("keydown", (event) => {
+  const items = [...$("fileMenu").querySelectorAll("button")];
+  const position = items.indexOf(document.activeElement);
+  if (event.key === "Escape") {
+    setFileMenu(false);
+    $("fileMenuButton").focus();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    items[(position + step + items.length) % items.length].focus();
+  } else if (MNEMONICS[event.key.toLowerCase()]) {
+    event.preventDefault();
+    runFileAction(MNEMONICS[event.key.toLowerCase()]);
+  }
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".menu")) setFileMenu(false);
+});
+
+let audio = null;
+let muted = readStorage(MUTED_KEY) === "1";
+function showMuted() {
+  $("soundWaves").style.display = muted ? "none" : "";
+  $("soundCross").style.display = muted ? "" : "none";
+  $("mute").setAttribute("aria-label", muted ? "Turn sounds on" : "Mute sounds");
+  $("mute").title = muted ? "Turn sounds on" : "Mute sounds";
+}
+$("mute").addEventListener("click", () => {
+  muted = !muted;
+  writeStorage(MUTED_KEY, muted ? "1" : "0");
+  showMuted();
+});
+function tone(context, type, frequencies, start, length, volume) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequencies[0], start);
+  if (frequencies[1]) oscillator.frequency.exponentialRampToValueAtTime(frequencies[1], start + length);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  oscillator.connect(gain).connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start + length + 0.05);
+}
+let sneezeBuffer = null;
+async function sneezeSound() {
+  if (!sneezeBuffer) {
+    const bytes = Uint8Array.from(atob(textOf("sneeze-sound").trim()), (character) => character.charCodeAt(0));
+    sneezeBuffer = await audio.decodeAudioData(bytes.buffer);
+  }
+  return sneezeBuffer;
+}
+function playSound(kind) {
+  if (muted) return;
+  if (!audio) audio = new AudioContext();
+  const now = audio.currentTime + 0.02;
+  if (kind === "sneeze") {
+    sneezeSound().then((buffer) => {
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      source.start();
+    });
+  } else {
+    tone(audio, "square", [196], now, 0.18, 0.08);
+    tone(audio, "square", [147], now + 0.16, 0.3, 0.08);
+  }
+}
+
+function run() {
+  if (!booted) return;
+  clearOut();
+  $("run").disabled = true;
+  $("stop").hidden = false;
+  playSound("sneeze");
+  runStart = performance.now();
+  timerHandle = setInterval(() => ($("timer").textContent = ((performance.now() - runStart) / 1000).toFixed(1) + "s"), 100);
+  setStatus("busy", "sneezing...");
+  worker.postMessage({ type: "run", code: $("code").value, args: $("args").value.split(/\s+/).filter(Boolean), stdin: $("stdin").value });
+}
+function finishRun() {
+  clearInterval(timerHandle);
+  if (runStart) $("timer").textContent = "finished in " + ((performance.now() - runStart) / 1000).toFixed(1) + "s";
+  runStart = 0;
+  $("stop").hidden = true;
+  const out = $("output");
+  const last = out.lastChild;
+  if (last && last.className === "prompt" && out.childNodes.length > 1) {
+    last.remove();
+    if (out.lastChild && out.lastChild.nodeType === Node.TEXT_NODE) out.lastChild.remove();
+  }
+  if (booted) {
+    $("run").disabled = false;
+    setStatus("ready", "interpreter ready. bless you.");
+  }
+}
+function stop() {
+  worker.terminate();
+  clearInterval(timerHandle);
+  runStart = 0;
+  writeOut("\nstopped. the interpreter is blowing its nose...\n", "err");
+  $("stop").hidden = true;
+  startWorker();
+}
+function convert(kind, source) {
+  return new Promise((resolve) => {
+    const id = ++convertId;
+    pendingConvert.set(id, resolve);
+    worker.postMessage({ type: "convert", kind, text: source, id });
+  });
+}
+async function debug() {
+  const reply = await convert("translate", $("code").value);
+  clearOut();
+  $("timer").textContent = reply.ok ? "the Python hidden in these sneezes" : "";
+  writeOut((reply.ok ? reply.text.replace(/\n{3,}/g, "\n\n").trim() : reply.text) + "\n", reply.ok ? "dim" : "err");
+  finishRun();
+}
+
+function counts() {
+  $("pyCount").textContent = $("pySrc").value.split("\n").length + " lines";
+  $("acCount").textContent = ($("acSrc").value.match(/\S+/g) || []).length.toLocaleString() + " sneezes";
+}
+async function doConvert(kind) {
+  const note = $("convMsg");
+  note.className = "msg";
+  note.textContent = "converting...";
+  const reply = await convert(kind, kind === "sneezify" ? $("pySrc").value : $("acSrc").value);
+  if (!reply.ok) {
+    note.className = "msg bad";
+    note.textContent = reply.text;
+    return;
+  }
+  if (kind === "sneezify") {
+    $("acSrc").value = reply.text;
+    note.textContent = "sneezified. bless you.";
+  } else {
+    $("pySrc").value = reply.text.replace(/\n{3,}/g, "\n\n").replace(/\s+$/, "\n");
+    note.textContent = "decoded.";
+  }
+  counts();
+}
+
+function tableRow(number, sneeze, meaning, kind) {
+  const row = document.createElement("tr");
+  row.innerHTML = '<td class="os"></td><td class="sn"><span></span></td><td class="pc"></td>';
+  row.children[0].textContent = number;
+  row.children[1].firstChild.textContent = sneeze;
+  row.children[1].firstChild.className = kind;
+  row.children[2].textContent = meaning;
+  return row;
+}
+function tableSection(title, note) {
+  const row = document.createElement("tr");
+  row.className = "section";
+  row.innerHTML = '<td colspan="3"><b></b> <span></span></td>';
+  row.querySelector("b").textContent = title;
+  row.querySelector("span").textContent = note;
+  return row;
+}
+function spelled(code) {
+  return "ach" + code.toString(2).replaceAll("0", "o").replaceAll("1", "O");
+}
+function buildTable() {
+  const body = $("table");
+  const shown = (piece) => ({ " ": "(space)", "    ": "(4 spaces)" })[piece] || piece;
+  body.appendChild(tableSection("Comments", "Everything after it on the line is ignored."));
+  body.appendChild(tableRow("", "sniff", "# (comment)", "t-comment"));
+  body.appendChild(tableSection("Reply words", "The most used code, said back to the sneezer."));
+  SNEEZE_TABLE.filter(([, , reply]) => reply).forEach(([word, piece]) => body.appendChild(tableRow("", word, shown(piece), "t-reply")));
+  STEMS.forEach((stem) => {
+    const group = SNEEZE_TABLE.filter(([word, , reply]) => !reply && word.startsWith(stem) && /^o+$/.test(word.slice(stem.length)));
+    if (!group.length) return;
+    body.appendChild(tableSection(`${stem}oo sneezes`, "No. is how many o's to count."));
+    group.forEach(([word, piece]) => body.appendChild(tableRow(word.length - stem.length, word, shown(piece), "t-piece")));
+  });
+  const groups = [
+    ["Lowercase letters", "abcdefghijklmnopqrstuvwxyz"],
+    ["Uppercase letters", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"],
+    ["Numbers", "0123456789"],
+    ["Symbols", " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"],
+    ["Invisible characters", "\t\n"],
+  ];
+  const names = { " ": "(space)", "\t": "(tab)", "\n": "(new line)" };
+  groups.forEach(([title, characters]) => {
+    body.appendChild(tableSection(title, "Spelled in binary: o is 0, O is 1. No. is the character code."));
+    for (const character of characters) {
+      const code = character.codePointAt(0);
+      body.appendChild(tableRow(code, spelled(code), names[character] || character, "t-letter"));
+    }
+  });
+}
+
+function route() {
+  document.querySelectorAll(".win.max").forEach((win) => toggleMax(win));
+  const hash = location.hash.slice(1);
+  const view = ["learn", "sneezes", "convert"].includes(hash) ? hash : "run";
+  document.querySelectorAll(".view").forEach((section) => section.classList.toggle("active", section.id === "view-" + view));
+  document.querySelectorAll("nav a").forEach((link) => link.classList.toggle("active", link.dataset.view === view));
+  $("taskButton").textContent = VIEW_NAMES[view];
+  hideTip();
+  window.scrollTo(0, 0);
+}
+function openShareLink() {
+  const hash = location.hash.slice(1);
+  if (!hash.startsWith("code=")) return false;
+  try {
+    const bytes = Uint8Array.from(atob(decodeURIComponent(hash.slice(5))), (character) => character.charCodeAt(0));
+    setProgram("shared.ach", new TextDecoder().decode(bytes), null, true);
+    $("args").value = "";
+    $("stdin").value = "";
+    $("example").value = "";
+    return true;
+  } catch {
+    toast("that share link has a cold");
+    return false;
+  }
+}
+window.addEventListener("hashchange", () => {
+  openShareLink();
+  route();
+});
+document.querySelector("h1").addEventListener("click", () => {
+  if (location.hash) location.hash = "";
+  else route();
+});
+
+async function share() {
+  const bytes = new TextEncoder().encode($("code").value);
+  let binary = "";
+  bytes.forEach((byte) => (binary += String.fromCharCode(byte)));
+  const link = location.href.split("#")[0] + "#code=" + encodeURIComponent(btoa(binary));
+  try {
+    await navigator.clipboard.writeText(link);
+    toast("link copied. spread the sneeze.");
+  } catch {
+    history.replaceState(null, "", link);
+    toast("the link is in your address bar");
+  }
+}
+
+function tick() {
+  $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+function viewOf(win) {
+  const section = win.closest(".view");
+  return section ? section.id.replace("view-", "") : "run";
+}
+function minimize(win) {
+  if (win.classList.contains("max")) toggleMax(win);
+  win.hidden = true;
+  const task = document.createElement("button");
+  task.className = "task minimized";
+  task.textContent = win.querySelector(".title").textContent.trim();
+  task.addEventListener("click", () => {
+    win.hidden = false;
+    task.remove();
+    const view = viewOf(win);
+    location.hash = view === "run" ? "" : view;
+    route();
+    win.scrollIntoView({ block: "nearest" });
+  });
+  $("tasks").appendChild(task);
+}
+function toggleMax(win) {
+  const maxed = win.classList.toggle("max");
+  const button = win.querySelector(".tb-max");
+  button.textContent = maxed ? "❐" : "□";
+  button.setAttribute("aria-label", maxed ? "Restore" : "Maximize");
+  document.body.style.overflow = maxed ? "hidden" : "";
+}
+
+$("example").addEventListener("change", () => loadExample($("example").value));
+$("run").addEventListener("click", run);
+$("stop").addEventListener("click", stop);
+$("debug").addEventListener("click", debug);
+$("share").addEventListener("click", share);
+$("sneezify").addEventListener("click", () => doConvert("sneezify"));
+$("unsneezify").addEventListener("click", () => doConvert("translate"));
+$("pySrc").addEventListener("input", counts);
+$("acSrc").addEventListener("input", counts);
+$("copyAc").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("acSrc").value);
+    toast("achoos copied");
+  } catch {
+    $("acSrc").select();
+    toast("selected, copy it with your keyboard");
+  }
+});
+$("sendToPg").addEventListener("click", () => {
+  if (!$("acSrc").value.trim()) {
+    toast("sneezify something first");
+    return;
+  }
+  if (!okToDiscard()) return;
+  setProgram("converted.ach", $("acSrc").value, null, true);
+  $("args").value = "";
+  $("stdin").value = "";
+  $("example").value = "";
+  location.hash = "";
+  route();
+});
+$("dlInterp").addEventListener("click", () => download("achoo.py", ACHOO_PY));
+$("startButton").addEventListener("click", () => {
+  location.hash = "";
+  route();
+});
+$("taskButton").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+document.querySelectorAll(".tb-close").forEach((button) => button.addEventListener("click", () => button.closest(".win").remove()));
+document.querySelectorAll(".win").forEach((win) => {
+  const minButton = win.querySelector(".tb-min");
+  const maxButton = win.querySelector(".tb-max");
+  if (minButton) minButton.addEventListener("click", () => minimize(win));
+  if (maxButton) {
+    maxButton.addEventListener("click", () => toggleMax(win));
+    win.querySelector(".titlebar").addEventListener("dblclick", () => toggleMax(win));
+  }
+});
+document.addEventListener("keydown", (event) => {
+  const command = event.ctrlKey || event.metaKey;
+  if (command && event.key === "Enter" && document.activeElement === $("code")) run();
+  else if (command && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    saveFile();
+  } else if (command && event.key.toLowerCase() === "o") {
+    event.preventDefault();
+    openFile();
+  }
+});
+window.addEventListener("beforeunload", () => {
+  clearTimeout(rememberTimer);
+  writeStorage(SAVED_KEY, JSON.stringify({ name: fileName, code: $("code").value, unsaved }));
+});
+
+buildTable();
+showMuted();
+tick();
+setInterval(tick, 15000);
+counts();
+function savedProgram() {
+  try {
+    return JSON.parse(readStorage(SAVED_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+if (!openShareLink()) {
+  const saved = savedProgram();
+  if (saved && typeof saved.code === "string") {
+    setProgram(saved.name || "program.ach", saved.code, null, Boolean(saved.unsaved));
+    $("example").value = "";
+  } else {
+    loadExample("hello_world");
+  }
+}
+route();
+startWorker();
+</script>
+</body>
+</html>

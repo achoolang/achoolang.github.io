@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACHOO Docs</title>
+<meta name="description" content="How to write ACHOO, the programming language made of sneezes, step by step with quizzes.">
+<style>
+  :root {
+    --desk: #100f17;
+    --face: #c0c0c0;
+    --light: #ffffff;
+    --shadow: #808080;
+    --dark: #000000;
+    --title1: #000080;
+    --title2: #1084d0;
+    --ui: Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Geneva, Arial, sans-serif;
+    --mono: "Courier New", Courier, monospace;
+    --h-piece: #b9e7c4;
+    --h-letter: #c9cbf6;
+    --h-bless: #f3e09d;
+    --h-sorry: #f5b8b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); }
+  body { font: 14px/1.45 var(--ui); color: #000; padding-bottom: 44px; min-height: 100vh; }
+  a { color: #0000ee; }
+  a:visited { color: #551a8b; }
+
+  .raised, button, select, .tab, .win {
+    background: var(--face);
+    border: 0;
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf;
+  }
+  .sunken, textarea, input, .editor-wrap, .listview {
+    border: 0;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+
+  header { text-align: center; padding: 30px 16px 6px; color: #fff; }
+  h1 { font: bold 30px/1.1 var(--ui); margin: 0 0 4px; letter-spacing: .5px; cursor: pointer; text-shadow: 2px 2px 0 #000080; }
+  .tagline { margin: 0 0 16px; color: #c9c6d8; font-style: italic; }
+  nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .tab {
+    color: #000 !important; text-decoration: none; padding: 6px 14px; font: 14px var(--ui); display: inline-block;
+  }
+  .tab.active, .tab:active {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 7px 13px 5px 15px; font-weight: bold;
+  }
+
+  main { width: 100%; max-width: 1000px; margin: 0 auto; padding: 0 12px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .win { padding: 3px; margin: 18px 0; }
+  .titlebar {
+    background: linear-gradient(90deg, var(--title1), var(--title2)); color: #fff; font-weight: bold;
+    padding: 3px 3px 3px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    user-select: none; min-height: 22px;
+  }
+  .titlebar .title { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .titlebar .icon { width: 16px; height: 16px; flex: none; }
+  .tb-btns { display: flex; gap: 2px; flex: none; }
+  .tb-btns button {
+    width: 18px; height: 16px; min-width: 0; padding: 0; display: grid; place-items: center; font: bold 11px/1 var(--ui);
+  }
+  .tb-btns button:active:not(:disabled) { padding: 1px 0 0 1px; }
+  .win[hidden] { display: none; }
+  .win.max { position: fixed; inset: 0 0 36px 0; margin: 0; z-index: 15; overflow: auto; }
+  .win.max .editor { height: calc(100vh - 250px); }
+  .win.max .output { max-height: calc(100vh - 140px); }
+  .win.max .listview { max-height: calc(100vh - 110px); }
+  .win.max textarea.plain { height: calc(100vh - 190px); }
+  .win-body { padding: 10px 8px 8px; }
+
+  button, select {
+    font: 14px var(--ui); color: #000; padding: 5px 14px; min-width: 76px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 0;
+  }
+  button:active:not(:disabled) {
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    padding: 6px 13px 4px 15px;
+  }
+  button:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+  button[hidden] { display: none; }
+  button:disabled { color: var(--shadow); text-shadow: 1px 1px var(--light); cursor: default; }
+  button.default { outline: 1px solid #000; outline-offset: -1px; font-weight: bold; }
+  button svg { width: 12px; height: 12px; }
+  select {
+    appearance: none; -webkit-appearance: none; padding: 4px 30px 4px 8px; background: #fff; text-align: left; justify-content: flex-start;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+    background-image: linear-gradient(var(--face), var(--face));
+    background-size: 18px calc(100% - 4px); background-position: right 2px center; background-repeat: no-repeat;
+  }
+  .select-wrap { position: relative; display: inline-block; }
+  .select-wrap::after {
+    content: ""; position: absolute; right: 7px; top: 50%; margin-top: -2px;
+    border: 4px solid transparent; border-top: 5px solid #000; pointer-events: none;
+  }
+  input { background: #fff; padding: 5px 8px; font: 14px var(--mono); width: 100%; border-radius: 0; color: #000; }
+  input:focus, textarea:focus, select:focus { outline: none; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .toolbar .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 8px 0 2px; }
+  .fields label u { text-decoration: underline; }
+  .statusbar { display: flex; gap: 2px; margin-top: 6px; font-size: 13px; }
+  .statusbar > span {
+    padding: 2px 8px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .statusbar > span.fit { flex: none; }
+  #dot { font: bold 13px var(--mono); }
+
+  .editor-wrap { background: #fff; padding: 4px; }
+  .editor { position: relative; height: 300px; }
+  .editor pre, .editor textarea {
+    position: absolute; inset: 0; margin: 0; padding: 4px 6px; border: 0; box-shadow: none;
+    font: 15px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
+    overflow-y: auto; overflow-x: hidden; tab-size: 4; letter-spacing: 0;
+  }
+  .editor pre { color: #000; pointer-events: none; }
+  .editor textarea { background: transparent; color: transparent; caret-color: #000; resize: none; }
+  .editor textarea::selection { background: rgba(0, 0, 128, .35); color: transparent; }
+  .t-piece { background: var(--h-piece); }
+  .t-letter { background: var(--h-letter); }
+  .t-bless { background: var(--h-bless); }
+  .t-sorry { background: var(--h-sorry); }
+  .t-bad { background: #ff9a9a; text-decoration: wavy underline #c00000; }
+
+  .dos { background: #000; color: #c0c0c0; padding: 8px 10px; }
+  .output { font: 16px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 420px; min-height: 60px; overflow: auto; }
+  .output .prompt { color: #c0c0c0; }
+  .output .err { color: #ff5555; }
+  .output .in { color: #ffff55; }
+  .output .dim { color: #55ffff; font-size: 14px; }
+  .images { display: flex; gap: 14px; flex-wrap: wrap; }
+  .images:not(:empty) { margin-top: 10px; }
+  .images figure { margin: 0; }
+  .images img { max-width: 100%; display: block; border: 1px solid #808080; }
+  .images figcaption { font-size: 13px; color: #c0c0c0; margin-top: 3px; }
+  .images figcaption a { color: #55ffff; }
+
+  .page { background: #fff; padding: 6px 22px 16px; max-height: none; }
+  .page h2 { font: bold 20px var(--ui); margin: 20px 0 6px; color: #000080; }
+  .page p, .page li, .page dd { color: #000; }
+  .page code { font: 14px var(--mono); background: #eee; padding: 0 4px; }
+  .page li { margin: 4px 0; }
+  .page dt { font-weight: bold; margin-top: 8px; }
+  .page dd { margin: 2px 0 0 26px; }
+  .legend { display: grid; gap: 10px; margin: 10px 0; }
+  .legend div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: baseline; }
+  .legend .sw { font: 14px var(--mono); padding: 1px 5px; justify-self: start; }
+  .listview { background: #fff; overflow: auto; max-height: 65vh; padding: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    text-align: left; font: 14px var(--ui); padding: 3px 8px; position: sticky; top: 0; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow);
+  }
+  td { padding: 3px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f2f2f2; }
+  td.os { color: #444; font-family: var(--mono); width: 1%; }
+  td.sn { font-family: var(--mono); word-break: break-all; }
+  tr.section td { background: #dcdcdc !important; padding: 6px 8px; font-size: 13px; }
+  tr.section td span { color: #333; }
+  td.pc { font-family: var(--mono); white-space: pre; font-weight: bold; }
+  .conv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .conv-grid .win { margin: 0; }
+  textarea.plain {
+    width: 100%; height: 300px; background: #fff; color: #000; resize: vertical; padding: 6px 8px; border-radius: 0;
+    font: 14px/1.6 var(--mono); white-space: pre; tab-size: 4; display: block;
+  }
+  textarea.plain.wrap { white-space: pre-wrap; word-break: break-all; }
+  .msg { font-size: 13px; }
+  .msg.bad { color: #c00000; }
+
+  .dialog .win-body { display: flex; gap: 12px; align-items: flex-start; }
+  .info {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #000080;
+    color: #000080; font: bold italic 20px/28px Georgia, serif; text-align: center;
+  }
+
+  footer { text-align: center; color: #8f8ca0; font-size: 13px; padding: 4px 16px 18px; }
+  footer p { margin: 4px 0; }
+  footer a { color: #8ab4ff; }
+  footer a:visited { color: #c9a0ff; }
+
+  .taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 36px; z-index: 20; display: flex; align-items: center; gap: 4px; padding: 3px;
+    background: var(--face); box-shadow: inset 0 1px #dfdfdf, inset 0 2px var(--light);
+  }
+  .start { font-weight: bold; min-width: 0; padding: 3px 8px; gap: 5px; }
+  .start svg { width: 18px; height: 16px; }
+  .task-sep { width: 2px; align-self: stretch; margin: 2px 2px; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--light); }
+  .tasks { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+  .task.minimized { font-weight: normal; background: var(--face);
+    box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--light), inset -2px -2px var(--shadow), inset 2px 2px #dfdfdf; }
+  .task { min-width: 0; max-width: 220px; flex: 1 1 160px; justify-content: flex-start; padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: bold;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--dark), inset -2px -2px #dfdfdf, inset 2px 2px var(--shadow);
+    background: repeating-conic-gradient(#c0c0c0 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+  }
+  .tray {
+    margin-left: auto; padding: 4px 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; white-space: nowrap;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow);
+  }
+  .toast {
+    position: fixed; right: 10px; bottom: 44px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; z-index: 30;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 6px 10px; font: 13px var(--ui);
+  }
+  .toast.show { opacity: 1; transform: none; }
+
+  @media (max-width: 760px) {
+    header { padding-top: 20px; }
+    h1 { font-size: 24px; }
+    .tab { padding: 5px 9px; font-size: 13px; }
+    .tab.active { padding: 6px 8px 4px 10px; }
+    .conv-grid { grid-template-columns: 1fr; }
+    .editor { height: 240px; }
+    .editor pre, .editor textarea { font-size: 14px; }
+    textarea.plain { height: 220px; }
+    .legend div { grid-template-columns: 1fr; gap: 2px; }
+    .page { padding: 4px 14px 14px; }
+    #taskButton { display: none; }
+  }
+  .t-reply { background: #ffd6a8; }
+  .t-comment { color: #707070; font-style: italic; }
+  .menubar { display: flex; gap: 2px; margin: -4px 0 6px; }
+  .menu { position: relative; }
+  .menu-title { min-width: 0; padding: 2px 8px; box-shadow: none; background: transparent; gap: 0; }
+  .menu-title[aria-expanded="true"], .menu-title:active:not(:disabled) {
+    box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--light); padding: 3px 7px 1px 9px;
+  }
+  .menu-list {
+    position: absolute; left: 0; top: 100%; z-index: 25; min-width: 190px; padding: 3px; display: flex; flex-direction: column;
+    background: var(--face); box-shadow: inset -1px -1px var(--dark), inset 1px 1px #dfdfdf, inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+  }
+  .menu-list[hidden] { display: none; }
+  .menu-list button span:first-child { white-space: pre; }
+  .menu-list button {
+    background: transparent; box-shadow: none; justify-content: space-between; gap: 24px; padding: 4px 10px 4px 20px; min-width: 0; text-align: left;
+  }
+  .menu-list button:hover, .menu-list button:focus-visible { background: var(--title1); color: #fff; outline: none; }
+  .menu-list button:active:not(:disabled) { box-shadow: none; padding: 4px 10px 4px 20px; }
+  .menu-list .keys { color: inherit; opacity: .85; }
+  .tip {
+    position: fixed; z-index: 40; pointer-events: none; max-width: 340px;
+    background: #ffffe1; color: #000; border: 1px solid #000; padding: 3px 7px; font: 13px var(--ui);
+  }
+  .tip[hidden] { display: none; }
+  .tip code { font: 13px var(--mono); }
+  .tray-button { min-width: 0; padding: 0; width: 20px; height: 18px; background: transparent; box-shadow: none; }
+  .tray-button svg { width: 16px; height: 16px; }
+  .tray-button:active:not(:disabled) { padding: 1px 0 0 1px; box-shadow: none; }
+
+  main.docs { max-width: 1180px; display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
+  .toc { position: sticky; top: 12px; margin: 18px 0; }
+  .toc ol { list-style: none; margin: 0; padding: 4px; background: #fff; }
+  .toc li a { display: block; padding: 3px 6px; color: #000; text-decoration: none; font-size: 13px; }
+  .toc li a:hover, .toc li a.here { background: var(--title1); color: #fff; }
+  .doc { background: #fff; padding: 6px 26px 22px; line-height: 1.6; font-size: 15px; }
+  .doc h2 { font: bold 22px var(--ui); color: #000080; margin: 30px 0 8px; padding-top: 6px; border-top: 1px solid #d0d0d0; scroll-margin-top: 10px; }
+  .doc h2:first-child { border-top: 0; margin-top: 14px; }
+  .doc h3 { font: bold 17px var(--ui); margin: 20px 0 6px; }
+  .doc h4 { font: bold 15px var(--ui); margin: 16px 0 6px; }
+  .doc p, .doc li { color: #000; }
+  .doc li { margin: 3px 0; }
+  .doc code { font: 14px var(--mono); background: #eeeeee; padding: 0 4px; word-break: break-all; }
+  .doc pre.python {
+    background: #000; color: #c0c0c0; padding: 8px 10px; font: 14px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; margin: 8px 0;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+  .center { text-align: center; }
+  .sample { margin: 10px 0; }
+  .sample-label { font: bold 12px var(--ui); color: #444; margin-bottom: 2px; }
+  pre.sneezes {
+    margin: 0; padding: 8px 10px; background: #fff; font: 14px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all;
+    box-shadow: inset -1px -1px var(--light), inset 1px 1px var(--shadow), inset -2px -2px #dfdfdf, inset 2px 2px var(--dark);
+  }
+  .doc .listview { max-height: none; margin: 8px 0 12px; }
+  .doc table td { font-size: 14px; }
+  .doc table td span[class^="t-"] { font-family: var(--mono); padding: 0 3px; word-break: break-all; }
+  table.counting td.count { width: 70px; text-align: center; font-weight: bold; color: #000080; }
+  .quiz { margin: 22px 0 18px; }
+  .quiz .titlebar { background: linear-gradient(90deg, #006400, #2e9e4a); }
+  .quiz fieldset { border: 0; margin: 0 0 12px; padding: 0; }
+  .quiz legend { font-weight: bold; padding: 0; margin-bottom: 4px; }
+  .quiz label { display: flex; gap: 8px; align-items: baseline; padding: 2px 4px; cursor: pointer; }
+  .quiz input[type=radio] { width: auto; flex: none; margin: 0; padding: 0; box-shadow: none; background: none; accent-color: #000080; }
+  .quiz label.right { background: #c8f0c8; }
+  .quiz label.wrong { background: #f8c8c8; }
+  .quiz .why { margin: 4px 0 0 4px; font-size: 13px; color: #202020; background: #ffffe1; border: 1px solid #000; padding: 4px 8px; }
+  .quiz .why[hidden] { display: none; }
+  .quiz-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .score { font-weight: bold; }
+  @media (max-width: 860px) {
+    main.docs { grid-template-columns: 1fr; gap: 0; }
+    .toc { position: static; }
+    .doc { padding: 4px 14px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><a href="index.html" style="color:inherit;text-decoration:none">ACHOO Docs</a></h1>
+  <p class="tagline">How to write ACHOO, one sneeze at a time. Bless you.</p>
+  <nav>
+    <a class="tab" href="index.html">Interpreter</a>
+    <a class="tab" href="index.html#sneezes">Sneeze table</a>
+    <a class="tab" href="index.html#convert">Convert Python</a>
+    <a class="tab active" href="docs.html">Docs</a>
+  </nav>
+</header>
+
+<main class="docs">
+  <div class="win toc">
+    <div class="titlebar"><span class="title">Contents</span></div>
+    <div class="win-body"><div class="sunken"><ol id="toc"><li><a href="#welcome">1. Welcome</a></li><li><a href="#setup">2. Getting ready</a></li><li><a href="#first">3. Your first program</a></li><li><a href="#replies">4. Reply words</a></li><li><a href="#sneezes">5. World sneezes</a></li><li><a href="#letters">6. Spelled letters</a></li><li><a href="#lines">7. How lines work</a></li><li><a href="#bless">8. bless you and 7 statements</a></li><li><a href="#sorry">9. sorry everyone</a></li><li><a href="#comments">10. Comments</a></li><li><a href="#writing">11. Writing real programs</a></li><li><a href="#easy">12. The easy way</a></li><li><a href="#errors">13. Error messages</a></li><li><a href="#final">14. Final quiz</a></li></ol></div></div>
+  </div>
+  <div class="win">
+    <div class="titlebar"><span class="title">How to write ACHOO - Help</span></div>
+    <div class="win-body"><div class="sunken doc">
+<h2 id="welcome">1. Welcome</h2>
+<p>ACHOO is a programming language where you write programs out of sneezes. Every piece of code, every letter and every
+symbol is written as a sneeze, or as one of the things people say back to someone who sneezes.</p>
+<p>Behind the scenes ACHOO turns your sneezes into Python and runs that. So when you write ACHOO, you are really writing
+Python in disguise. Anything Python can do, ACHOO can do. If you already know a little Python, you already know what
+ACHOO programs can say. You only have to learn how to sneeze it.</p>
+<p>These docs start from zero. You don't need to know Python or binary. Every part explains one idea, shows examples and
+then gives you a short quiz to check you got it. Take your time with the parts about counting o's and binary letters,
+because those are the bits people find hardest.</p>
+<p>Every example on this page was made by the real ACHOO interpreter and checked before it went here, so you can copy
+them and they will run.</p>
+
+<h2 id="setup">2. Getting ready</h2>
+<p>There are three ways to run ACHOO. Pick whichever you like.</p>
+<h3>The website</h3>
+<p>The ACHOO Interpreter page runs programs right in your browser. Paste or type your sneezes into the box and press
+<b>Run</b>. Point at any word and a little yellow box tells you what it means, which is very handy while you learn.</p>
+<h3>Installing it on Windows</h3>
+<p>Download the ACHOO zip, extract it and double-click <code>install.bat</code>. You need Python 3.10 or newer. After that:</p>
+<ul>
+  <li>double-click any <code>.ach</code> file to run it</li>
+  <li>right-click in a folder, then <b>New</b>, then <b>ACHOO Program</b> to make a new one</li>
+  <li>right-click a <code>.ach</code> file, then <b>Edit</b> to open it in Notepad</li>
+  <li>type <code>achoo yourfile.ach</code> in a new terminal window</li>
+</ul>
+<h3>achoo.py on any computer</h3>
+<p>On Mac, Linux, or Windows without the installer, run <code>achoo.py</code> with Python:</p>
+<pre class="python">python3 achoo.py program.ach
+python3 achoo.py --sneezify program.py &gt; program.ach
+python3 achoo.py --python program.ach
+python3 achoo.py --sneezes</pre>
+<p>The first line runs a program. The second turns a Python file into sneezes. The third shows you the Python hidden
+inside a sneeze file, which is the best way to check your work. The last one lists every sneeze.</p>
+<p>ACHOO files end in <code>.ach</code>. Older files ending in <code>.achoo</code> still work.</p>
+
+<h2 id="first">3. Your first program</h2>
+<p>Here is the classic first program. It prints <code>Hello, World!</code> on the screen.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOooOooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOoOoOOO</span> <span class="t-piece">atchoooooo</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOooOoo</span> <span class="t-letter">achOooooO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">print(&quot;Hello, World!&quot;)</pre></div>
+<p>It looks like nonsense, but every single word means something. Let's take it apart word by word, left to right:</p>
+<div class="listview"><table><thead><tr><th>Word</th><th>Kind</th><th>How to read it</th><th>Means</th></tr></thead><tbody><tr><td><span class="t-reply">gesundheit</span></td><td>reply word</td><td>reply word</td><td><code>print</code></td></tr><tr><td><span class="t-piece">achooo</span></td><td>world sneeze</td><td>achoo group, 3 o's</td><td><code>(</code></td></tr><tr><td><span class="t-piece">achooooooooo</span></td><td>world sneeze</td><td>achoo group, 9 o's</td><td><code>&quot;</code></td></tr><tr><td><span class="t-letter">achOooOooo</span></td><td>spelled letter</td><td>binary 1001000 = 72</td><td><code>H</code></td></tr><tr><td><span class="t-letter">achOOooOoO</span></td><td>spelled letter</td><td>binary 1100101 = 101</td><td><code>e</code></td></tr><tr><td><span class="t-letter">achOOoOOoo</span></td><td>spelled letter</td><td>binary 1101100 = 108</td><td><code>l</code></td></tr><tr><td><span class="t-letter">achOOoOOoo</span></td><td>spelled letter</td><td>binary 1101100 = 108</td><td><code>l</code></td></tr><tr><td><span class="t-letter">achOOoOOOO</span></td><td>spelled letter</td><td>binary 1101111 = 111</td><td><code>o</code></td></tr><tr><td><span class="t-piece">achoooooo</span></td><td>world sneeze</td><td>achoo group, 6 o's</td><td><code>,</code></td></tr><tr><td><span class="t-piece">acho</span></td><td>world sneeze</td><td>achoo group, 1 o's</td><td>a space</td></tr><tr><td><span class="t-letter">achOoOoOOO</span></td><td>spelled letter</td><td>binary 1010111 = 87</td><td><code>W</code></td></tr><tr><td><span class="t-piece">atchoooooo</span></td><td>world sneeze</td><td>atchoo group, 6 o's</td><td><code>or</code></td></tr><tr><td><span class="t-letter">achOOoOOoo</span></td><td>spelled letter</td><td>binary 1101100 = 108</td><td><code>l</code></td></tr><tr><td><span class="t-letter">achOOooOoo</span></td><td>spelled letter</td><td>binary 1100100 = 100</td><td><code>d</code></td></tr><tr><td><span class="t-letter">achOooooO</span></td><td>spelled letter</td><td>binary 100001 = 33</td><td><code>!</code></td></tr><tr><td><span class="t-piece">achooooooooo</span></td><td>world sneeze</td><td>achoo group, 9 o's</td><td><code>&quot;</code></td></tr><tr><td><span class="t-piece">achoooo</span></td><td>world sneeze</td><td>achoo group, 4 o's</td><td><code>)</code></td></tr></tbody></table></div>
+<p>Put all the meanings together and you get <code>print("Hello, World!")</code>. That's the whole trick: each word is one small
+piece of the Python code, and they join up with nothing in between.</p>
+<p>Notice the three colours. The orange word is a <b>reply word</b>, the green ones are <b>world sneezes</b> and the blue ones are
+<b>spelled letters</b>. Those are the three kinds of words in ACHOO, and the next three parts explain each of them.</p>
+<p>The last line, <code>sorry everyone</code>, isn't code at all. It's manners. Every ACHOO program has to end by
+apologising for all that sneezing. You'll learn the manners in parts 8 and 9.</p>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 1: Your first program</span></div>
+  <div class="win-body">
+    <fieldset data-answer="0"><legend>1. What does ACHOO turn your sneezes into before running them?</legend><label><input type="radio" name="q1_0" value="0"> <span>Python</span></label><label><input type="radio" name="q1_0" value="1"> <span>Brainfuck</span></label><label><input type="radio" name="q1_0" value="2"> <span>JavaScript</span></label><label><input type="radio" name="q1_0" value="3"> <span>Binary machine code</span></label><p class="why" hidden>ACHOO turns sneezes into Python, then Python runs it. That's why ACHOO can do anything Python can.</p></fieldset><fieldset data-answer="2"><legend>2. In Hello World, what does <code>gesundheit</code> mean?</legend><label><input type="radio" name="q1_1" value="0"> <span>a space</span></label><label><input type="radio" name="q1_1" value="1"> <span><code>Hello</code></span></label><label><input type="radio" name="q1_1" value="2"> <span><code>print</code></span></label><label><input type="radio" name="q1_1" value="3"> <span><code>(</code></span></label><p class="why" hidden><code>gesundheit</code> is the reply word for <code>print</code>.</p></fieldset><fieldset data-answer="0"><legend>3. What has to be the last line of every ACHOO program?</legend><label><input type="radio" name="q1_2" value="0"> <span><code>sorry everyone</code></span></label><label><input type="radio" name="q1_2" value="1"> <span><code>bless you</code></span></label><label><input type="radio" name="q1_2" value="2"> <span><code>gesundheit</code></span></label><label><input type="radio" name="q1_2" value="3"> <span><code>achoo</code></span></label><p class="why" hidden>Every program ends with an apology: sorry everyone.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="replies">4. Reply words</h2>
+<p>The code people use most often gets a reply word: something you would say to someone who sneezes. There are 14 of them,
+and they are the easiest part of ACHOO because you can read them like normal words.</p>
+<div class="listview"><table><thead><tr><th>Reply word</th><th>Means</th><th>A way to remember it</th></tr></thead><tbody><tr><td><span class="t-reply">gesundheit</span></td><td><code>print</code></td><td>what you say to someone who sneezes, and print says something too</td></tr><tr><td><span class="t-reply">cough</span></td><td><code>def</code></td><td>a cough comes before a sneeze, and def comes before a function</td></tr><tr><td><span class="t-reply">tissue</span></td><td><code>return</code></td><td>you hand a tissue back</td></tr><tr><td><span class="t-reply">salud</span></td><td><code>if</code></td><td>Spanish for bless you, used for the most common question in code</td></tr><tr><td><span class="t-reply">sante</span></td><td><code>else</code></td><td>French, its partner</td></tr><tr><td><span class="t-reply">salute</span></td><td><code>elif</code></td><td>Italian, sits between the two</td></tr><tr><td><span class="t-reply">zdrowie</span></td><td><code>for</code></td><td>Polish for bless you, used for repeating things</td></tr><tr><td><span class="t-reply">prosit</span></td><td><code>while</code></td><td>German toast, also for repeating things</td></tr><tr><td><span class="t-reply">hanky</span></td><td><code>self</code></td><td>the hanky that belongs to the object itself</td></tr><tr><td><span class="t-reply">sniffle</span></td><td><code>import</code></td><td>you sniffle when you catch something from elsewhere</td></tr><tr><td><span class="t-reply">fever</span></td><td><code>class</code></td><td>a fever is a whole category of sick</td></tr><tr><td><span class="t-reply">healthy</span></td><td><code>True</code></td><td>healthy is true</td></tr><tr><td><span class="t-reply">sick</span></td><td><code>False</code></td><td>sick is false</td></tr><tr><td><span class="t-reply">snot</span></td><td><code>None</code></td><td>snot is nothing useful</td></tr></tbody></table></div>
+<p>Reply words are always written in small letters, exactly as shown. <code>Gesundheit</code> with a capital G is not a reply word
+and will crash your program.</p>
+<p>Here is a tiny program that only needs reply words and a few sneezes. It prints True, because <code>healthy</code> means True:</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-reply">healthy</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">print(True)</pre></div>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 2: Reply words</span></div>
+  <div class="win-body">
+    <fieldset data-answer="1"><legend>1. Which reply word means <code>print</code>?</legend><label><input type="radio" name="q2_0" value="0"> <span><code>hanky</code></span></label><label><input type="radio" name="q2_0" value="1"> <span><code>gesundheit</code></span></label><label><input type="radio" name="q2_0" value="2"> <span><code>salud</code></span></label><label><input type="radio" name="q2_0" value="3"> <span><code>tissue</code></span></label><p class="why" hidden><code>gesundheit</code> is print. <code>tissue</code> is return, <code>salud</code> is if and <code>hanky</code> is self.</p></fieldset><fieldset data-answer="2"><legend>2. What does <code>tissue</code> mean?</legend><label><input type="radio" name="q2_1" value="0"> <span><code>def</code></span></label><label><input type="radio" name="q2_1" value="1"> <span><code>None</code></span></label><label><input type="radio" name="q2_1" value="2"> <span><code>return</code></span></label><label><input type="radio" name="q2_1" value="3"> <span><code>else</code></span></label><p class="why" hidden>You hand a tissue back, and a function hands back its answer with return.</p></fieldset><fieldset data-answer="1"><legend>3. <code>salud</code>, <code>sante</code> and <code>salute</code> mean...</legend><label><input type="radio" name="q2_2" value="0"> <span>def, class, import</span></label><label><input type="radio" name="q2_2" value="1"> <span>if, else, elif</span></label><label><input type="radio" name="q2_2" value="2"> <span>True, False, None</span></label><label><input type="radio" name="q2_2" value="3"> <span>for, while, in</span></label><p class="why" hidden>salud is if, sante is else, salute is elif.</p></fieldset><fieldset data-answer="2"><legend>4. Which one is NOT a reply word?</legend><label><input type="radio" name="q2_3" value="0"> <span><code>snot</code></span></label><label><input type="radio" name="q2_3" value="1"> <span><code>fever</code></span></label><label><input type="radio" name="q2_3" value="2"> <span><code>Gesundheit</code></span></label><label><input type="radio" name="q2_3" value="3"> <span><code>prosit</code></span></label><p class="why" hidden>Reply words are always lowercase. Gesundheit with a capital G crashes the program.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="sneezes">5. World sneezes</h2>
+<p>Everything else that's common in code, like brackets, the equals sign, colons and words like <code>and</code> or <code>range</code>,
+is a <b>world sneeze</b>. ACHOO uses 8 ways people around the world write a sneeze:</p>
+<p class="center"><b>achoo</b>, <b>atchoo</b>, <b>ahchoo</b>, <b>hachoo</b>, <b>hatchoo</b>, <b>aitchoo</b>, <b>atishoo</b>, <b>kerchoo</b></p>
+<p>Each spelling is a <b>group</b>, and each group holds up to 9 pieces of code. To read a world sneeze you need two things:</p>
+<ol>
+  <li><b>Which group is it?</b> Look at the letters before the o's. <code>ach</code> is the achoo group, <code>hatch</code> is the hatchoo group, and so on.</li>
+  <li><b>How many o's are there?</b> Count them. That number picks the piece of code inside the group.</li>
+</ol>
+<p>For example, <code>achooo</code> is the achoo group with 3 o's, which is <code>(</code>. And <code>hatchoooooooo</code> is the hatchoo group with
+8 o's, which is <code>==</code>.</p>
+<h3>Tips for counting o's</h3>
+<ul>
+  <li>Count in threes. <code>ooo ooo oo</code> is 3 + 3 + 2 = 8, much easier than counting one by one.</li>
+  <li>On the website, point at the sneeze and the tooltip counts for you.</li>
+  <li>There are never more than 9 o's in a world sneeze. If you count 10 or more, something's wrong, and the
+  interpreter will say so: <code>nobody sneezes that hard</code>.</li>
+  <li>The two most common sneezes are short on purpose: <code>acho</code> (1 o) is a space and <code>achoo</code> (2 o's) is 4 spaces, which is how you indent code.</li>
+</ul>
+<h3>Every world sneeze</h3>
+<p>Here they all are, group by group. You don't need to learn them by heart. Keep this page open while you write, or use the
+sneeze table on the website.</p>
+<h4>The achoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">acho</span></td><td>a space</td></tr><tr><td>2</td><td><span class="t-piece">achoo</span></td><td>4 spaces</td></tr><tr><td>3</td><td><span class="t-piece">achooo</span></td><td><code>(</code></td></tr><tr><td>4</td><td><span class="t-piece">achoooo</span></td><td><code>)</code></td></tr><tr><td>5</td><td><span class="t-piece">achooooo</span></td><td><code>.</code></td></tr><tr><td>6</td><td><span class="t-piece">achoooooo</span></td><td><code>,</code></td></tr><tr><td>7</td><td><span class="t-piece">achooooooo</span></td><td><code>:</code></td></tr><tr><td>8</td><td><span class="t-piece">achoooooooo</span></td><td><code>=</code></td></tr><tr><td>9</td><td><span class="t-piece">achooooooooo</span></td><td><code>&quot;</code></td></tr></tbody></table></div><h4>The atchoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">atcho</span></td><td><code>&#x27;</code></td></tr><tr><td>2</td><td><span class="t-piece">atchoo</span></td><td><code>in</code></td></tr><tr><td>3</td><td><span class="t-piece">atchooo</span></td><td><code>from</code></td></tr><tr><td>4</td><td><span class="t-piece">atchoooo</span></td><td><code>__init__</code></td></tr><tr><td>5</td><td><span class="t-piece">atchooooo</span></td><td><code>and</code></td></tr><tr><td>6</td><td><span class="t-piece">atchoooooo</span></td><td><code>or</code></td></tr><tr><td>7</td><td><span class="t-piece">atchooooooo</span></td><td><code>not</code></td></tr><tr><td>8</td><td><span class="t-piece">atchoooooooo</span></td><td><code>is</code></td></tr><tr><td>9</td><td><span class="t-piece">atchooooooooo</span></td><td><code>try</code></td></tr></tbody></table></div><h4>The ahchoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">ahcho</span></td><td><code>except</code></td></tr><tr><td>2</td><td><span class="t-piece">ahchoo</span></td><td><code>finally</code></td></tr><tr><td>3</td><td><span class="t-piece">ahchooo</span></td><td><code>with</code></td></tr><tr><td>4</td><td><span class="t-piece">ahchoooo</span></td><td><code>as</code></td></tr><tr><td>5</td><td><span class="t-piece">ahchooooo</span></td><td><code>lambda</code></td></tr><tr><td>6</td><td><span class="t-piece">ahchoooooo</span></td><td><code>yield</code></td></tr><tr><td>7</td><td><span class="t-piece">ahchooooooo</span></td><td><code>pass</code></td></tr><tr><td>8</td><td><span class="t-piece">ahchoooooooo</span></td><td><code>break</code></td></tr><tr><td>9</td><td><span class="t-piece">ahchooooooooo</span></td><td><code>continue</code></td></tr></tbody></table></div><h4>The hachoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">hacho</span></td><td><code>raise</code></td></tr><tr><td>2</td><td><span class="t-piece">hachoo</span></td><td><code>global</code></td></tr><tr><td>3</td><td><span class="t-piece">hachooo</span></td><td><code>nonlocal</code></td></tr><tr><td>4</td><td><span class="t-piece">hachoooo</span></td><td><code>del</code></td></tr><tr><td>5</td><td><span class="t-piece">hachooooo</span></td><td><code>assert</code></td></tr><tr><td>6</td><td><span class="t-piece">hachoooooo</span></td><td><code>async</code></td></tr><tr><td>7</td><td><span class="t-piece">hachooooooo</span></td><td><code>await</code></td></tr><tr><td>8</td><td><span class="t-piece">hachoooooooo</span></td><td><code>[</code></td></tr><tr><td>9</td><td><span class="t-piece">hachooooooooo</span></td><td><code>]</code></td></tr></tbody></table></div><h4>The hatchoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">hatcho</span></td><td><code>{</code></td></tr><tr><td>2</td><td><span class="t-piece">hatchoo</span></td><td><code>}</code></td></tr><tr><td>3</td><td><span class="t-piece">hatchooo</span></td><td><code>+</code></td></tr><tr><td>4</td><td><span class="t-piece">hatchoooo</span></td><td><code>-</code></td></tr><tr><td>5</td><td><span class="t-piece">hatchooooo</span></td><td><code>*</code></td></tr><tr><td>6</td><td><span class="t-piece">hatchoooooo</span></td><td><code>/</code></td></tr><tr><td>7</td><td><span class="t-piece">hatchooooooo</span></td><td><code>%</code></td></tr><tr><td>8</td><td><span class="t-piece">hatchoooooooo</span></td><td><code>==</code></td></tr><tr><td>9</td><td><span class="t-piece">hatchooooooooo</span></td><td><code>!=</code></td></tr></tbody></table></div><h4>The aitchoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">aitcho</span></td><td><code>&lt;</code></td></tr><tr><td>2</td><td><span class="t-piece">aitchoo</span></td><td><code>&gt;</code></td></tr><tr><td>3</td><td><span class="t-piece">aitchooo</span></td><td><code>&lt;=</code></td></tr><tr><td>4</td><td><span class="t-piece">aitchoooo</span></td><td><code>&gt;=</code></td></tr><tr><td>5</td><td><span class="t-piece">aitchooooo</span></td><td><code>+=</code></td></tr><tr><td>6</td><td><span class="t-piece">aitchoooooo</span></td><td><code>-=</code></td></tr><tr><td>7</td><td><span class="t-piece">aitchooooooo</span></td><td><code>-&gt;</code></td></tr><tr><td>8</td><td><span class="t-piece">aitchoooooooo</span></td><td><code>**</code></td></tr><tr><td>9</td><td><span class="t-piece">aitchooooooooo</span></td><td><code>//</code></td></tr></tbody></table></div><h4>The atishoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">atisho</span></td><td><code>#</code></td></tr><tr><td>2</td><td><span class="t-piece">atishoo</span></td><td><code>@</code></td></tr><tr><td>3</td><td><span class="t-piece">atishooo</span></td><td><code>_</code></td></tr><tr><td>4</td><td><span class="t-piece">atishoooo</span></td><td><code>__name__</code></td></tr><tr><td>5</td><td><span class="t-piece">atishooooo</span></td><td><code>__main__</code></td></tr><tr><td>6</td><td><span class="t-piece">atishoooooo</span></td><td><code>range</code></td></tr><tr><td>7</td><td><span class="t-piece">atishooooooo</span></td><td><code>len</code></td></tr><tr><td>8</td><td><span class="t-piece">atishoooooooo</span></td><td><code>input</code></td></tr><tr><td>9</td><td><span class="t-piece">atishooooooooo</span></td><td><code>str</code></td></tr></tbody></table></div><h4>The kerchoo group</h4><div class="listview"><table><thead><tr><th>o's</th><th>Sneeze</th><th>Means</th></tr></thead><tbody><tr><td>1</td><td><span class="t-piece">kercho</span></td><td><code>int</code></td></tr><tr><td>2</td><td><span class="t-piece">kerchoo</span></td><td><code>\</code></td></tr><tr><td>3</td><td><span class="t-piece">kerchooo</span></td><td><code>match</code></td></tr><tr><td>4</td><td><span class="t-piece">kerchoooo</span></td><td><code>case</code></td></tr><tr><td>5</td><td><span class="t-piece">kerchooooo</span></td><td><code>f</code></td></tr></tbody></table></div>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 3: World sneezes</span></div>
+  <div class="win-body">
+    <fieldset data-answer="2"><legend>1. What does <code>achooo</code> mean? (achoo group, 3 o's)</legend><label><input type="radio" name="q3_0" value="0"> <span><code>)</code></span></label><label><input type="radio" name="q3_0" value="1"> <span><code>.</code></span></label><label><input type="radio" name="q3_0" value="2"> <span><code>(</code></span></label><label><input type="radio" name="q3_0" value="3"> <span>a space</span></label><p class="why" hidden>The achoo group goes: 1 o is a space, 2 is 4 spaces, 3 is (, 4 is ), 5 is a dot.</p></fieldset><fieldset data-answer="2"><legend>2. How many o's does <code>achoooooooo</code> have?</legend><label><input type="radio" name="q3_1" value="0"> <span>6</span></label><label><input type="radio" name="q3_1" value="1"> <span>9</span></label><label><input type="radio" name="q3_1" value="2"> <span>8</span></label><label><input type="radio" name="q3_1" value="3"> <span>7</span></label><p class="why" hidden><code>achoooooooo</code> has 8 o's. Count in threes: ooo ooo oo.</p></fieldset><fieldset data-answer="1"><legend>3. What's the most o's a world sneeze can ever have?</legend><label><input type="radio" name="q3_2" value="0"> <span>5</span></label><label><input type="radio" name="q3_2" value="1"> <span>9</span></label><label><input type="radio" name="q3_2" value="2"> <span>12</span></label><label><input type="radio" name="q3_2" value="3"> <span>82</span></label><p class="why" hidden>World sneezes never have more than 9 o's. Old versions of ACHOO went up to 82, which is why ACHOO 5 changed it.</p></fieldset><fieldset data-answer="0"><legend>4. What is <code>acho</code>?</legend><label><input type="radio" name="q3_3" value="0"> <span>a space</span></label><label><input type="radio" name="q3_3" value="1"> <span>a new line</span></label><label><input type="radio" name="q3_3" value="2"> <span><code>print</code></span></label><label><input type="radio" name="q3_3" value="3"> <span>a dot</span></label><p class="why" hidden>acho, with 1 o, is a space. It's the most used sneeze of all.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="letters">6. Spelled letters</h2>
+<p>Names you make up, numbers and the text inside quotes are spelled out one character at a time. These words always start
+with <code>ach</code> and then use a mix of small o's and <b>capital O's</b>. The capital O's are what tell ACHOO it's a letter
+and not a world sneeze.</p>
+<p>The o's and O's are a number written in <b>binary</b>: small <code>o</code> means 0 and capital <code>O</code> means 1. That number
+is the character's code, the number every computer uses for that letter.</p>
+<h3>Binary in two minutes</h3>
+<p>Normal numbers use ten digits, 0 to 9. Binary only uses two: 0 and 1. Each position in a binary number is worth double the
+one to its right. For a 7-digit binary number, the positions are worth:</p>
+<div class="listview"><table><thead><tr><th>Position</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>5th</th><th>6th</th><th>7th</th></tr></thead><tbody><tr><td>Worth</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr></tbody></table></div>
+<p>To read a binary number, add up the positions that have a 1. For example <code>1001000</code>: the 1st position (64) and the 4th position (8)
+are 1, so it's 64 + 8 = <b>72</b>. Character 72 is the capital letter <code>H</code>.</p>
+<h3>Reading a spelled letter</h3>
+<p>Take <code>achOooOooo</code>:</p>
+<ol>
+  <li>Drop the <code>ach</code> at the start: <code>OooOooo</code></li>
+  <li>Swap o for 0 and O for 1: <code>1001000</code></li>
+  <li>Add up the positions: 64 + 8 = 72</li>
+  <li>Look up character 72 in the tables below: <code>H</code></li>
+</ol>
+<h3>Writing a spelled letter</h3>
+<p>Going the other way, to spell the letter <code>e</code>:</p>
+<ol>
+  <li>Find its character code in the tables below: 101</li>
+  <li>Make it out of 64, 32, 16, 8, 4, 2 and 1: 101 = 64 + 32 + 4 + 1</li>
+  <li>Write a 1 for each position you used and 0 for the rest: <code>1100101</code></li>
+  <li>Swap 1 for O and 0 for o, and put <code>ach</code> in front: <code>achOOooOoO</code></li>
+</ol>
+<p>Two handy facts: a lowercase letter's code is always 32 more than its capital (H is 72, h is 104), and spelled letters always
+start with a capital O, because the first position is always a 1. If one starts with a small o, the interpreter complains
+that it <code>starts weakly</code>.</p>
+<h3>Numbers are spelled too</h3>
+<p>The number 42 is the character <code>4</code> followed by the character <code>2</code>, so it's two spelled letters:
+<code>achOOoOoo</code> <code>achOOooOo</code>. Don't spell the number 42 itself in binary. Spell its digits.</p>
+<h3>Letter tables</h3>
+<h4>Lowercase letters</h4>
+<div class="listview"><table><thead><tr><th>Letter</th><th>Code</th><th>Binary</th><th>Sneeze</th></tr></thead><tbody><tr><td><code>a</code></td><td>97</td><td>1100001</td><td><span class="t-letter">achOOooooO</span></td></tr><tr><td><code>b</code></td><td>98</td><td>1100010</td><td><span class="t-letter">achOOoooOo</span></td></tr><tr><td><code>c</code></td><td>99</td><td>1100011</td><td><span class="t-letter">achOOoooOO</span></td></tr><tr><td><code>d</code></td><td>100</td><td>1100100</td><td><span class="t-letter">achOOooOoo</span></td></tr><tr><td><code>e</code></td><td>101</td><td>1100101</td><td><span class="t-letter">achOOooOoO</span></td></tr><tr><td><code>f</code></td><td>102</td><td>1100110</td><td><span class="t-letter">achOOooOOo</span></td></tr><tr><td><code>g</code></td><td>103</td><td>1100111</td><td><span class="t-letter">achOOooOOO</span></td></tr><tr><td><code>h</code></td><td>104</td><td>1101000</td><td><span class="t-letter">achOOoOooo</span></td></tr><tr><td><code>i</code></td><td>105</td><td>1101001</td><td><span class="t-letter">achOOoOooO</span></td></tr><tr><td><code>j</code></td><td>106</td><td>1101010</td><td><span class="t-letter">achOOoOoOo</span></td></tr><tr><td><code>k</code></td><td>107</td><td>1101011</td><td><span class="t-letter">achOOoOoOO</span></td></tr><tr><td><code>l</code></td><td>108</td><td>1101100</td><td><span class="t-letter">achOOoOOoo</span></td></tr><tr><td><code>m</code></td><td>109</td><td>1101101</td><td><span class="t-letter">achOOoOOoO</span></td></tr><tr><td><code>n</code></td><td>110</td><td>1101110</td><td><span class="t-letter">achOOoOOOo</span></td></tr><tr><td><code>o</code></td><td>111</td><td>1101111</td><td><span class="t-letter">achOOoOOOO</span></td></tr><tr><td><code>p</code></td><td>112</td><td>1110000</td><td><span class="t-letter">achOOOoooo</span></td></tr><tr><td><code>q</code></td><td>113</td><td>1110001</td><td><span class="t-letter">achOOOoooO</span></td></tr><tr><td><code>r</code></td><td>114</td><td>1110010</td><td><span class="t-letter">achOOOooOo</span></td></tr><tr><td><code>s</code></td><td>115</td><td>1110011</td><td><span class="t-letter">achOOOooOO</span></td></tr><tr><td><code>t</code></td><td>116</td><td>1110100</td><td><span class="t-letter">achOOOoOoo</span></td></tr><tr><td><code>u</code></td><td>117</td><td>1110101</td><td><span class="t-letter">achOOOoOoO</span></td></tr><tr><td><code>v</code></td><td>118</td><td>1110110</td><td><span class="t-letter">achOOOoOOo</span></td></tr><tr><td><code>w</code></td><td>119</td><td>1110111</td><td><span class="t-letter">achOOOoOOO</span></td></tr><tr><td><code>x</code></td><td>120</td><td>1111000</td><td><span class="t-letter">achOOOOooo</span></td></tr><tr><td><code>y</code></td><td>121</td><td>1111001</td><td><span class="t-letter">achOOOOooO</span></td></tr><tr><td><code>z</code></td><td>122</td><td>1111010</td><td><span class="t-letter">achOOOOoOo</span></td></tr></tbody></table></div>
+<h4>Capital letters</h4>
+<div class="listview"><table><thead><tr><th>Letter</th><th>Code</th><th>Binary</th><th>Sneeze</th></tr></thead><tbody><tr><td><code>A</code></td><td>65</td><td>1000001</td><td><span class="t-letter">achOoooooO</span></td></tr><tr><td><code>B</code></td><td>66</td><td>1000010</td><td><span class="t-letter">achOooooOo</span></td></tr><tr><td><code>C</code></td><td>67</td><td>1000011</td><td><span class="t-letter">achOooooOO</span></td></tr><tr><td><code>D</code></td><td>68</td><td>1000100</td><td><span class="t-letter">achOoooOoo</span></td></tr><tr><td><code>E</code></td><td>69</td><td>1000101</td><td><span class="t-letter">achOoooOoO</span></td></tr><tr><td><code>F</code></td><td>70</td><td>1000110</td><td><span class="t-letter">achOoooOOo</span></td></tr><tr><td><code>G</code></td><td>71</td><td>1000111</td><td><span class="t-letter">achOoooOOO</span></td></tr><tr><td><code>H</code></td><td>72</td><td>1001000</td><td><span class="t-letter">achOooOooo</span></td></tr><tr><td><code>I</code></td><td>73</td><td>1001001</td><td><span class="t-letter">achOooOooO</span></td></tr><tr><td><code>J</code></td><td>74</td><td>1001010</td><td><span class="t-letter">achOooOoOo</span></td></tr><tr><td><code>K</code></td><td>75</td><td>1001011</td><td><span class="t-letter">achOooOoOO</span></td></tr><tr><td><code>L</code></td><td>76</td><td>1001100</td><td><span class="t-letter">achOooOOoo</span></td></tr><tr><td><code>M</code></td><td>77</td><td>1001101</td><td><span class="t-letter">achOooOOoO</span></td></tr><tr><td><code>N</code></td><td>78</td><td>1001110</td><td><span class="t-letter">achOooOOOo</span></td></tr><tr><td><code>O</code></td><td>79</td><td>1001111</td><td><span class="t-letter">achOooOOOO</span></td></tr><tr><td><code>P</code></td><td>80</td><td>1010000</td><td><span class="t-letter">achOoOoooo</span></td></tr><tr><td><code>Q</code></td><td>81</td><td>1010001</td><td><span class="t-letter">achOoOoooO</span></td></tr><tr><td><code>R</code></td><td>82</td><td>1010010</td><td><span class="t-letter">achOoOooOo</span></td></tr><tr><td><code>S</code></td><td>83</td><td>1010011</td><td><span class="t-letter">achOoOooOO</span></td></tr><tr><td><code>T</code></td><td>84</td><td>1010100</td><td><span class="t-letter">achOoOoOoo</span></td></tr><tr><td><code>U</code></td><td>85</td><td>1010101</td><td><span class="t-letter">achOoOoOoO</span></td></tr><tr><td><code>V</code></td><td>86</td><td>1010110</td><td><span class="t-letter">achOoOoOOo</span></td></tr><tr><td><code>W</code></td><td>87</td><td>1010111</td><td><span class="t-letter">achOoOoOOO</span></td></tr><tr><td><code>X</code></td><td>88</td><td>1011000</td><td><span class="t-letter">achOoOOooo</span></td></tr><tr><td><code>Y</code></td><td>89</td><td>1011001</td><td><span class="t-letter">achOoOOooO</span></td></tr><tr><td><code>Z</code></td><td>90</td><td>1011010</td><td><span class="t-letter">achOoOOoOo</span></td></tr></tbody></table></div>
+<h4>Digits</h4>
+<div class="listview"><table><thead><tr><th>Digit</th><th>Code</th><th>Binary</th><th>Sneeze</th></tr></thead><tbody><tr><td><code>0</code></td><td>48</td><td>110000</td><td><span class="t-letter">achOOoooo</span></td></tr><tr><td><code>1</code></td><td>49</td><td>110001</td><td><span class="t-letter">achOOoooO</span></td></tr><tr><td><code>2</code></td><td>50</td><td>110010</td><td><span class="t-letter">achOOooOo</span></td></tr><tr><td><code>3</code></td><td>51</td><td>110011</td><td><span class="t-letter">achOOooOO</span></td></tr><tr><td><code>4</code></td><td>52</td><td>110100</td><td><span class="t-letter">achOOoOoo</span></td></tr><tr><td><code>5</code></td><td>53</td><td>110101</td><td><span class="t-letter">achOOoOoO</span></td></tr><tr><td><code>6</code></td><td>54</td><td>110110</td><td><span class="t-letter">achOOoOOo</span></td></tr><tr><td><code>7</code></td><td>55</td><td>110111</td><td><span class="t-letter">achOOoOOO</span></td></tr><tr><td><code>8</code></td><td>56</td><td>111000</td><td><span class="t-letter">achOOOooo</span></td></tr><tr><td><code>9</code></td><td>57</td><td>111001</td><td><span class="t-letter">achOOOooO</span></td></tr></tbody></table></div>
+<h4>Other symbols you might need</h4>
+<div class="listview"><table><thead><tr><th>Symbol</th><th>Code</th><th>Binary</th><th>Sneeze</th></tr></thead><tbody><tr><td><code>!</code></td><td>33</td><td>100001</td><td><span class="t-letter">achOooooO</span></td></tr><tr><td><code>?</code></td><td>63</td><td>111111</td><td><span class="t-letter">achOOOOOO</span></td></tr><tr><td><code>$</code></td><td>36</td><td>100100</td><td><span class="t-letter">achOooOoo</span></td></tr><tr><td><code>&amp;</code></td><td>38</td><td>100110</td><td><span class="t-letter">achOooOOo</span></td></tr><tr><td><code>;</code></td><td>59</td><td>111011</td><td><span class="t-letter">achOOOoOO</span></td></tr><tr><td><code>^</code></td><td>94</td><td>1011110</td><td><span class="t-letter">achOoOOOOo</span></td></tr><tr><td><code>|</code></td><td>124</td><td>1111100</td><td><span class="t-letter">achOOOOOoo</span></td></tr><tr><td><code>~</code></td><td>126</td><td>1111110</td><td><span class="t-letter">achOOOOOOo</span></td></tr><tr><td><code>`</code></td><td>96</td><td>1100000</td><td><span class="t-letter">achOOooooo</span></td></tr></tbody></table></div>
+<p>Symbols like <code>(</code> or <code>=</code> also have spelled versions, but you'll normally use their world sneezes instead because they are shorter.</p>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 4: Spelled letters</span></div>
+  <div class="win-body">
+    <fieldset data-answer="0"><legend>1. In a spelled letter, what does a capital <code>O</code> stand for?</legend><label><input type="radio" name="q4_0" value="0"> <span>1</span></label><label><input type="radio" name="q4_0" value="1"> <span>the end of the word</span></label><label><input type="radio" name="q4_0" value="2"> <span>0</span></label><label><input type="radio" name="q4_0" value="3"> <span>a space</span></label><p class="why" hidden>Capital O is 1 and small o is 0.</p></fieldset><fieldset data-answer="0"><legend>2. What is the binary <code>1000001</code> as a normal number?</legend><label><input type="radio" name="q4_1" value="0"> <span>65</span></label><label><input type="radio" name="q4_1" value="1"> <span>97</span></label><label><input type="radio" name="q4_1" value="2"> <span>64</span></label><label><input type="radio" name="q4_1" value="3"> <span>100</span></label><p class="why" hidden>The 1st position (64) and the 7th position (1) are 1, so 64 + 1 = 65. That's the letter A.</p></fieldset><fieldset data-answer="2"><legend>3. Which letter is <code>achOOoOooo</code>?</legend><label><input type="radio" name="q4_2" value="0"> <span><code>H</code></span></label><label><input type="radio" name="q4_2" value="1"> <span><code>e</code></span></label><label><input type="radio" name="q4_2" value="2"> <span><code>h</code></span></label><label><input type="radio" name="q4_2" value="3"> <span><code>x</code></span></label><p class="why" hidden>Drop ach, swap the o's: 1101000 = 64 + 32 + 8 = 104, which is lowercase h.</p></fieldset><fieldset data-answer="0"><legend>4. How do you write the number 7 in ACHOO?</legend><label><input type="radio" name="q4_3" value="0"> <span><code>achOOoOOO</code>, the character 7</span></label><label><input type="radio" name="q4_3" value="1"> <span><code>achOOO</code>, binary 111</span></label><label><input type="radio" name="q4_3" value="2"> <span>you can't</span></label><label><input type="radio" name="q4_3" value="3"> <span>seven o's</span></label><p class="why" hidden>Numbers are spelled as their digit characters. The character 7 has code 55, which is <code>achOOoOOO</code>. achOOO would be character 7, a beep sound, not the digit.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="lines">7. How lines work</h2>
+<p>An ACHOO file is made of lines, and <b>each line of sneezes becomes exactly one line of Python</b>. Line 5 of your sneezes is
+line 5 of the Python, which also means error messages point at the right line.</p>
+<h3>Spaces between words don't count</h3>
+<p>The spaces you type between sneezes are only there to separate the words. They don't end up in the code. When you
+want a real space in your code, like between <code>print</code> and something else, or inside text, you sneeze it: <code>acho</code>.</p>
+<h3>Indentation is a sneeze too</h3>
+<p>Python uses indentation to show which lines belong inside an <code>if</code>, a loop or a function. In ACHOO you write that
+indentation with sneezes at the start of the line: <code>achoo</code> is 4 spaces, and two of them is 8 spaces. You can put normal
+spaces at the start of an ACHOO line to make it look nice, but they are ignored. Only the sneezes count.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">zdrowie</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">acho</span> <span class="t-piece">atchoo</span> <span class="t-piece">acho</span> <span class="t-piece">atishoooooo</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOooOO</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">for number in range(3):
+    print(number)</pre></div>
+<p>The second line starts with <code>achoo</code>, which puts <code>print(number)</code> inside the loop.</p>
+<h3>You can always spell things out</h3>
+<p>Every reply word and world sneeze is a shortcut. You could spell <code>print</code> letter by letter instead of writing
+<code>gesundheit</code>, and it would work exactly the same. The converter always picks the shortest way, so it uses the shortcut.</p>
+<h3>Empty lines</h3>
+<p>Empty lines are fine anywhere and do nothing, just like in Python.</p>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 5: Lines</span></div>
+  <div class="win-body">
+    <fieldset data-answer="0"><legend>1. Do the spaces you type between sneezes end up in the code?</legend><label><input type="radio" name="q5_0" value="0"> <span>No, they only separate the words</span></label><label><input type="radio" name="q5_0" value="1"> <span>Only at the start of a line</span></label><label><input type="radio" name="q5_0" value="2"> <span>Only between letters</span></label><label><input type="radio" name="q5_0" value="3"> <span>Yes, each one is a space</span></label><p class="why" hidden>Spaces between words are only separators. A real space in your code is the sneeze <code>acho</code>.</p></fieldset><fieldset data-answer="1"><legend>2. What does <code>achoo</code> at the start of a line do?</legend><label><input type="radio" name="q5_1" value="0"> <span>Starts a comment</span></label><label><input type="radio" name="q5_1" value="1"> <span>Indents the line by 4 spaces</span></label><label><input type="radio" name="q5_1" value="2"> <span>Ends the program</span></label><label><input type="radio" name="q5_1" value="3"> <span>Nothing</span></label><p class="why" hidden>achoo (2 o's) is 4 spaces, which is how you put a line inside a loop, an if or a function.</p></fieldset><fieldset data-answer="3"><legend>3. Line 12 of your sneezes is which line of the Python?</legend><label><input type="radio" name="q5_2" value="0"> <span>It depends on the sneezes</span></label><label><input type="radio" name="q5_2" value="1"> <span>There are no lines in Python</span></label><label><input type="radio" name="q5_2" value="2"> <span>Line 6</span></label><label><input type="radio" name="q5_2" value="3"> <span>Line 12</span></label><p class="why" hidden>Each line of sneezes becomes exactly one line of Python, so the numbers always match.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="bless">8. bless you and the 7 statements rule</h2>
+<p>This is the rule people get stuck on most, so this part goes slowly.</p>
+<p>ACHOO is a polite interpreter. After it has read <b>7 statements</b>, it wants a line that says <code>bless you</code>
+before it reads any more. If it doesn't get one, the program crashes. If you say it too early, it also crashes.</p>
+<h3>What exactly is a statement?</h3>
+<p>A statement is <b>one line of code that actually does something</b>. In practice, count the lines of your program,
+but skip a few kinds of lines. Here are the exact rules, all tested on the real interpreter:</p>
+<div class="listview"><table><thead><tr><th>Line</th><th>Counts?</th></tr></thead><tbody><tr><td>A normal line of code, like <code>x = 5</code> or <code>print(&quot;hi&quot;)</code></td><td><b>Yes</b>, 1</td></tr><tr><td>An <code>if</code>, <code>elif</code>, <code>else</code>, <code>for</code>, <code>while</code>, <code>def</code> or <code>class</code> line (the one ending with a colon)</td><td><b>Yes</b>, 1</td></tr><tr><td>Each line inside an <code>if</code>, loop or function</td><td><b>Yes</b>, 1 each</td></tr><tr><td>A decorator line like <code>@property</code></td><td><b>Yes</b>, 1</td></tr><tr><td>An empty line</td><td>No</td></tr><tr><td>A comment line (<code>sniff</code> in ACHOO, <code>#</code> in Python)</td><td>No</td></tr><tr><td>A statement split over several lines, like a long list with one item per line</td><td><b>Yes, but only once</b>, on the line where it starts</td></tr><tr><td>Two statements on one line with a semicolon, like <code>a = 1; b = 2</code></td><td><b>Yes, but only once</b></td></tr><tr><td>A short <code>if</code> on one line, like <code>if ready: go()</code></td><td><b>Yes, but only once</b></td></tr><tr><td>The <code>bless you</code> line itself</td><td>No, it resets the count to 0</td></tr><tr><td>The <code>sorry everyone</code> line</td><td>No</td></tr></tbody></table></div>
+<h3>Counting example 1</h3>
+<p>Here is a short Python program with its count next to each line. A dash means the line doesn't count.</p>
+<div class="listview"><table class="counting"><thead><tr><th>Count</th><th>Python line</th></tr></thead><tbody><tr><td class="count">1</td><td><code>age = 12</code></td></tr><tr><td class="count">2</td><td><code>if age &gt; 10:</code></td></tr><tr><td class="count">3</td><td><code>    print(&quot;big&quot;)</code></td></tr><tr><td class="count">4</td><td><code>    print(&quot;really big&quot;)</code></td></tr><tr><td class="count">5</td><td><code>else:</code></td></tr><tr><td class="count">6</td><td><code>    print(&quot;small&quot;)</code></td></tr><tr><td class="count">-</td><td><code>&nbsp;</code></td></tr><tr><td class="count">-</td><td><code># done checking</code></td></tr><tr><td class="count">7</td><td><code>print(&quot;bye&quot;)</code></td></tr></tbody></table></div>
+<p>That's 7 statements, so this program needs no blessing at all. If you added one more line of code at the end, it would be
+statement 8, and you would need a <code>bless you</code> line just before it.</p>
+<h3>Counting example 2</h3>
+<div class="listview"><table class="counting"><thead><tr><th>Count</th><th>Python line</th></tr></thead><tbody><tr><td class="count">1</td><td><code>names = [</code></td></tr><tr><td class="count"></td><td><code>    &quot;Ada&quot;,</code></td></tr><tr><td class="count"></td><td><code>    &quot;Bo&quot;,</code></td></tr><tr><td class="count"></td><td><code>]</code></td></tr><tr><td class="count">2</td><td><code>total = 0</code></td></tr><tr><td class="count">3</td><td><code>total += 1; total += 2</code></td></tr><tr><td class="count">4</td><td><code>print(names, total)</code></td></tr></tbody></table></div>
+<p>The list starts on line 1 and carries on until the <code>]</code>, but it's all one statement, so it only counts once.
+Line 6 has two statements joined by a semicolon, and that also only counts once.</p>
+<h3>Where the blessing goes</h3>
+<p>The blessing goes <b>after statement 7 and before statement 8</b>. Then the count starts again from 0, so the next blessing
+goes after statement 14 and before 15, and so on. Here are 8 statements with the blessing in the right place:</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOoooO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooO</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOooOo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOo</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOO</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOoOoo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOoo</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOoOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOoO</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOoOOo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOo</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOoOOO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOO</span>
+<span class="t-bless">bless</span> <span class="t-bless">you</span>
+<span class="t-letter">achOOOOooo</span> <span class="t-letter">achOOOooo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div>
+<p>Some details:</p>
+<ul>
+  <li>The blessing line must say only <code>bless you</code>, on its own line. Capital letters don't matter, so <code>Bless You</code> also works.</li>
+  <li>Indentation doesn't matter for the blessing. It can be at the start of the line even inside a loop, because it isn't code.</li>
+  <li>If your program has exactly 7 statements and you put a blessing after them, that's fine too.</li>
+  <li>A blessing after only 3, 5 or 6 statements is too early, and the program crashes.</li>
+  <li>Blank lines and comments between your statements don't change the count.</li>
+</ul>
+<h3>What the errors look like</h3>
+<p>If you forget the blessing:</p>
+<pre class="python">SneezeError: program.ach, line 8: nobody blessed me (put a &quot;bless you&quot; line before this one)</pre>
+<p>If you bless too early:</p>
+<pre class="python">SneezeError: program.ach, line 4: blessed too early, only 3 statement(s) since the last &quot;bless you&quot;</pre>
+<p>Both messages tell you the line number, so you know exactly where to look.</p>
+<h3>The easy way</h3>
+<p>Counting by hand gets tiring in long programs. If you write your program in Python and convert it, either with
+<b>Convert Python</b> on the website or <code>python3 achoo.py --sneezify</code>, the converter counts for you and puts every
+<code>bless you</code> in exactly the right place.</p>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 6: bless you and the 7 statements rule</span></div>
+  <div class="win-body">
+    <fieldset data-answer="3"><legend>1. A program has 8 lines of code and no blank lines or comments. Where does bless you go?</legend><label><input type="radio" name="q6_0" value="0"> <span>After line 4</span></label><label><input type="radio" name="q6_0" value="1"> <span>After line 8</span></label><label><input type="radio" name="q6_0" value="2"> <span>At the very start</span></label><label><input type="radio" name="q6_0" value="3"> <span>After line 7, before line 8</span></label><p class="why" hidden>After 7 statements the interpreter wants its blessing, so it goes between statement 7 and statement 8.</p></fieldset><fieldset data-answer="2"><legend>2. Do empty lines and comment lines count as statements?</legend><label><input type="radio" name="q6_1" value="0"> <span>Only empty lines</span></label><label><input type="radio" name="q6_1" value="1"> <span>Only comments</span></label><label><input type="radio" name="q6_1" value="2"> <span>No, neither</span></label><label><input type="radio" name="q6_1" value="3"> <span>Yes, both</span></label><p class="why" hidden>Only lines with real code count.</p></fieldset><fieldset data-answer="1"><legend>3. How many statements is this? <code>names = [</code> / <code>    &quot;Ada&quot;,</code> / <code>]</code></legend><label><input type="radio" name="q6_2" value="0"> <span>3</span></label><label><input type="radio" name="q6_2" value="1"> <span>1</span></label><label><input type="radio" name="q6_2" value="2"> <span>2</span></label><label><input type="radio" name="q6_2" value="3"> <span>0</span></label><p class="why" hidden>A statement split over several lines counts once, on the line where it starts.</p></fieldset><fieldset data-answer="1"><legend>4. Does the line <code>else:</code> count?</legend><label><input type="radio" name="q6_3" value="0"> <span>Only if it has code after it</span></label><label><input type="radio" name="q6_3" value="1"> <span>Yes</span></label><label><input type="radio" name="q6_3" value="2"> <span>No</span></label><label><input type="radio" name="q6_3" value="3"> <span>Only inside a function</span></label><p class="why" hidden>else, elif, if, for, while, def and class lines all count as a statement each.</p></fieldset><fieldset data-answer="3"><legend>5. You put bless you after statement 5. What happens?</legend><label><input type="radio" name="q6_4" value="0"> <span>It counts as 2 blessings</span></label><label><input type="radio" name="q6_4" value="1"> <span>It's ignored</span></label><label><input type="radio" name="q6_4" value="2"> <span>Nothing, it's fine</span></label><label><input type="radio" name="q6_4" value="3"> <span>The program crashes: blessed too early</span></label><p class="why" hidden>Blessing has to come after exactly 7 statements. After 5 it's too early, and the interpreter says so.</p></fieldset><fieldset data-answer="3"><legend>6. How many statements is <code>a = 1; b = 2</code>?</legend><label><input type="radio" name="q6_5" value="0"> <span>3</span></label><label><input type="radio" name="q6_5" value="1"> <span>0</span></label><label><input type="radio" name="q6_5" value="2"> <span>2</span></label><label><input type="radio" name="q6_5" value="3"> <span>1</span></label><p class="why" hidden>It's one line of code, so it counts once, even though it does two things.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="sorry">9. sorry everyone</h2>
+<p>The last line of every ACHOO program has to be <code>sorry everyone</code>. It apologises for all the sneezing, and the program
+won't run without it:</p>
+<pre class="python">SneezeError: program.ach: you sneezed on everyone and never apologised (the last line must be &quot;sorry everyone&quot;)</pre>
+<ul>
+  <li>It has to be the last line that isn't empty. Empty lines after it are fine.</li>
+  <li>Capital letters don't matter: <code>Sorry Everyone</code> works too.</li>
+  <li>It's manners, not code, so it isn't a statement and doesn't count towards the 7.</li>
+</ul>
+
+<h2 id="comments">10. Comments with sniff</h2>
+<p>A comment is a note for people reading the code. The computer ignores it. In ACHOO, a comment starts with the word
+<code>sniff</code>. Everything after it on that line can be <b>normal words</b>, and ACHOO skips it.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-comment">sniff</span> <span class="t-comment">count</span> <span class="t-comment">to</span> <span class="t-comment">three</span>
+<span class="t-reply">zdrowie</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">acho</span> <span class="t-piece">atchoo</span> <span class="t-piece">acho</span> <span class="t-piece">atishoooooo</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOooOO</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span> <span class="t-comment">sniff</span> <span class="t-comment">0,</span> <span class="t-comment">1</span> <span class="t-comment">and</span> <span class="t-comment">2</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python"># count to three
+for number in range(3):  # 0, 1 and 2
+    print(number)</pre></div>
+<ul>
+  <li>A comment can take a whole line, or go at the end of a line after the code.</li>
+  <li>Comments aren't statements, so they don't count towards the 7.</li>
+  <li>When you convert Python, its <code>#</code> comments become <code>sniff</code> comments. A <code>#</code> inside text, like <code>&quot;#1 fan&quot;</code>, stays text.</li>
+</ul>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 7: sorry everyone and comments</span></div>
+  <div class="win-body">
+    <fieldset data-answer="1"><legend>1. What starts a comment in ACHOO?</legend><label><input type="radio" name="q7_0" value="0"> <span><code>#</code></span></label><label><input type="radio" name="q7_0" value="1"> <span><code>sniff</code></span></label><label><input type="radio" name="q7_0" value="2"> <span><code>ahem</code></span></label><label><input type="radio" name="q7_0" value="3"> <span><code>//</code></span></label><p class="why" hidden>sniff starts a comment, and the rest of the line can be normal words.</p></fieldset><fieldset data-answer="3"><legend>2. Can you write normal words in a comment?</legend><label><input type="radio" name="q7_1" value="0"> <span>No, comments must be sneezes too</span></label><label><input type="radio" name="q7_1" value="1"> <span>Only in capitals</span></label><label><input type="radio" name="q7_1" value="2"> <span>Only one word</span></label><label><input type="radio" name="q7_1" value="3"> <span>Yes, after sniff the rest of the line is ignored</span></label><p class="why" hidden>After sniff, anything goes until the end of the line.</p></fieldset><fieldset data-answer="1"><legend>3. What happens if you forget sorry everyone?</legend><label><input type="radio" name="q7_2" value="0"> <span>It runs and then crashes</span></label><label><input type="radio" name="q7_2" value="1"> <span>The program crashes before it runs</span></label><label><input type="radio" name="q7_2" value="2"> <span>Nothing</span></label><label><input type="radio" name="q7_2" value="3"> <span>It prints a warning</span></label><p class="why" hidden>The interpreter checks for the apology before running anything.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="writing">11. Writing real programs</h2>
+<p>Now you know all the pieces. This part shows the things you'll write most often. Each one shows ACHOO first and then the
+same thing in Python, so you can match them up. Point at the words on the website to decode them as you go.</p>
+<h3>Variables</h3>
+<p>A variable is a name that holds a value. The name is spelled with letters, then <code>acho</code> <code>achoooooooo</code> <code>acho</code> for
+<code> = </code>, then the value.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoooOO</span> <span class="t-piece">atchoooooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooO</span> <span class="t-letter">achOOoooo</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoooOO</span> <span class="t-piece">atchoooooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">score = 10
+print(score)</pre></div>
+<h3>Text</h3>
+<p>Text goes inside quotes. <code>achooooooooo</code> is a double quote and <code>atcho</code> is a single quote. Everything between the quotes is
+spelled letter by letter, including spaces.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOoooooO</span> <span class="t-letter">achOOooOoo</span> <span class="t-letter">achOOooooO</span> <span class="t-piece">achooooooooo</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOooOooo</span> <span class="t-letter">achOOoOooO</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">acho</span> <span class="t-piece">hatchooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">name = &quot;Ada&quot;
+print(&quot;Hi &quot; + name)</pre></div>
+<h3>Maths</h3>
+<p>The maths symbols all have world sneezes: <code>hatchooo</code> is <code>+</code>, <code>hatchoooo</code> is <code>-</code>, <code>hatchooooo</code> is <code>*</code>,
+<code>hatchoooooo</code> is <code>/</code>, <code>hatchooooooo</code> is <code>%</code> (the remainder), <code>aitchoooooooo</code> is <code>**</code> (power) and <code>aitchooooooooo</code> is <code>//</code> (divide and round down).</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOo</span> <span class="t-piece">acho</span> <span class="t-piece">hatchooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOO</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">total = 6 * 7
+print(total)</pre></div>
+<h3>Asking the user</h3>
+<p><code>atishoooooooo</code> is <code>input</code>. It waits for the user to type something. Whatever they type comes back as text.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-piece">atishoooooooo</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOoOOooO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOOO</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOooooOo</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOOooO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">acho</span> <span class="t-piece">hatchooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">name = input(&quot;Your name? &quot;)
+print(&quot;Bless you, &quot; + name)</pre></div>
+<h3>Making choices with if</h3>
+<p><code>salud</code> is if, <code>salute</code> is elif and <code>sante</code> is else. Don't forget the colon <code>achooooooo</code> at the end of each of those
+lines, and the indent <code>achoo</code> on the lines inside.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOO</span> <span class="t-letter">achOOOooO</span>
+<span class="t-reply">salud</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">aitchoo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOO</span> <span class="t-letter">achOOOooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">kerchooooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOoOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-reply">salute</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">aitchoo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOO</span> <span class="t-letter">achOOoOOO</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOOoOOO</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOoOOoO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-reply">sante</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOOOooO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">temperature = 39
+if temperature &gt; 38:
+    print(&quot;fever&quot;)
+elif temperature &gt; 37:
+    print(&quot;warm&quot;)
+else:
+    print(&quot;healthy&quot;)</pre></div>
+<p>Comparisons: <code>hatchoooooooo</code> is equal, <code>hatchooooooooo</code> is not equal, <code>aitcho</code> and <code>aitchoo</code> are less and more, <code>aitchooo</code> and <code>aitchoooo</code>
+are less-or-equal and more-or-equal. <code>atchooooo</code>, <code>atchoooooo</code> and <code>atchooooooo</code> combine them.</p>
+<h3>Repeating with for and while</h3>
+<p><code>zdrowie</code> repeats something for every item. <code>atchoo</code> is in, and <code>atishoooooo</code> is range, which gives you numbers.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">zdrowie</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">atchoo</span> <span class="t-piece">acho</span> <span class="t-piece">atishoooooo</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOoooO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOoo</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">for sneeze in range(1, 4):
+    print(&quot;achoo number&quot;, sneeze)</pre></div>
+<p><code>prosit</code> repeats as long as something is true:</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOO</span>
+<span class="t-reply">prosit</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">aitchoo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">kerchooooo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-piece">achoo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">aitchoooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooO</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">tissues = 3
+while tissues &gt; 0:
+    print(tissues, &quot;tissues left&quot;)
+    tissues -= 1</pre></div>
+<h3>Functions</h3>
+<p><code>cough</code> makes a function and <code>tissue</code> hands back its answer.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">cough</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOoo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">tissue</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">acho</span> <span class="t-piece">hatchooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooOo</span>
+
+
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOooOoo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOOoOoO</span> <span class="t-letter">achOOoooOo</span> <span class="t-letter">achOOoOOoo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOooOo</span> <span class="t-letter">achOOoooO</span> <span class="t-piece">achoooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">def double(number):
+    return number * 2
+
+
+print(double(21))</pre></div>
+<h3>Lists</h3>
+<p><code>hachoooooooo</code> and <code>hachooooooooo</code> are square brackets. <code>achoooooo</code> is a comma.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-piece">hachoooooooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOoOoOO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOo</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">hachooooooooo</span>
+<span class="t-reply">zdrowie</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">atchoo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-piece">atishooooooo</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">achoooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">sneezes = [&quot;achoo&quot;, &quot;atishoo&quot;, &quot;kerchoo&quot;]
+for sneeze in sneezes:
+    print(sneeze)
+print(len(sneezes))</pre></div>
+<h3>Classes</h3>
+<p><code>fever</code> makes a class, <code>hanky</code> is self and <code>atchoooo</code> is <code>__init__</code>.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">fever</span> <span class="t-piece">acho</span> <span class="t-letter">achOoOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-reply">cough</span> <span class="t-piece">acho</span> <span class="t-piece">atchoooo</span> <span class="t-piece">achooo</span> <span class="t-reply">hanky</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-piece">achoo</span> <span class="t-reply">hanky</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span>
+<span class="t-piece">achoo</span> <span class="t-piece">achoo</span> <span class="t-reply">hanky</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooo</span>
+
+<span class="t-piece">achoo</span> <span class="t-reply">cough</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-reply">hanky</span> <span class="t-piece">achoooo</span> <span class="t-piece">achooooooo</span>
+<span class="t-piece">achoo</span> <span class="t-piece">achoo</span> <span class="t-reply">hanky</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-piece">aitchooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOOoooO</span>
+<span class="t-piece">achoo</span> <span class="t-piece">achoo</span> <span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-reply">hanky</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOOooO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">acho</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+
+
+<span class="t-bless">bless</span> <span class="t-bless">you</span>
+<span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">acho</span> <span class="t-piece">achoooooooo</span> <span class="t-piece">acho</span> <span class="t-letter">achOoOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOoooooO</span> <span class="t-letter">achOOooOoo</span> <span class="t-letter">achOOooooO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-piece">achoooo</span>
+<span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-piece">achoooo</span>
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOoooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOOooOO</span> <span class="t-letter">achOOoOOOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOOoOo</span> <span class="t-letter">achOOooOoO</span> <span class="t-letter">achOOOooOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">class Patient:
+    def __init__(self, name):
+        self.name = name
+        self.sneezes = 0
+
+    def sneeze(self):
+        self.sneezes += 1
+        print(self.name, &quot;says achoo&quot;)
+
+
+patient = Patient(&quot;Ada&quot;)
+patient.sneeze()
+patient.sneeze()
+print(patient.sneezes, &quot;sneezes&quot;)</pre></div>
+<p>That program has 11 statements, so it needs one <code>bless you</code>, between statement 7 (<code>print(self.name, &quot;says achoo&quot;)</code>)
+and statement 8 (<code>patient = Patient(&quot;Ada&quot;)</code>). Find it in the sneezes above and count for yourself. Remember that the
+empty lines don't count.</p>
+<h3>Using Python's modules</h3>
+<p><code>sniffle</code> is import and <code>atchooo</code> is from. Everything in Python's standard library works.</p>
+<div class="sample"><div class="sample-label">ACHOO</div><pre class="sneezes"><span class="t-reply">sniffle</span> <span class="t-piece">acho</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">atchooooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOoO</span>
+
+<span class="t-reply">gesundheit</span> <span class="t-piece">achooo</span> <span class="t-letter">achOOOooOo</span> <span class="t-piece">atchooooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOoO</span> <span class="t-piece">achooooo</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOooO</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOooOoO</span> <span class="t-piece">achooo</span> <span class="t-piece">hachoooooooo</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOoooOO</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">achoooooo</span> <span class="t-piece">acho</span> <span class="t-piece">achooooooooo</span> <span class="t-letter">achOOooooO</span> <span class="t-letter">achOOOoOoo</span> <span class="t-piece">atchoooooooo</span> <span class="t-letter">achOOoOooo</span> <span class="t-letter">achOOoOOOO</span> <span class="t-letter">achOOoOOOO</span> <span class="t-piece">achooooooooo</span> <span class="t-piece">hachooooooooo</span> <span class="t-piece">achoooo</span> <span class="t-piece">achoooo</span>
+<span class="t-sorry">sorry</span> <span class="t-sorry">everyone</span></pre></div><div class="sample"><div class="sample-label">The same thing in Python</div><pre class="python">import random
+
+print(random.choice([&quot;achoo&quot;, &quot;atishoo&quot;]))</pre></div>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 8: Writing real programs</span></div>
+  <div class="win-body">
+    <fieldset data-answer="3"><legend>1. What does <code>achooooooo</code> mean, the sneeze at the end of if and for lines?</legend><label><input type="radio" name="q8_0" value="0"> <span>a comma ,</span></label><label><input type="radio" name="q8_0" value="1"> <span>an equals sign =</span></label><label><input type="radio" name="q8_0" value="2"> <span>a dot .</span></label><label><input type="radio" name="q8_0" value="3"> <span>a colon :</span></label><p class="why" hidden><code>achooooooo</code> (achoo group, 7 o's) is the colon.</p></fieldset><fieldset data-answer="1"><legend>2. What does <code>hatchoooooooo</code> mean?</legend><label><input type="radio" name="q8_1" value="0"> <span><code>+=</code></span></label><label><input type="radio" name="q8_1" value="1"> <span><code>==</code></span></label><label><input type="radio" name="q8_1" value="2"> <span><code>!=</code></span></label><label><input type="radio" name="q8_1" value="3"> <span><code>=</code></span></label><p class="why" hidden><code>hatchoooooooo</code> is ==, the check for equal. <code>achoooooooo</code> is the single = that stores a value.</p></fieldset><fieldset data-answer="2"><legend>3. How is text between quotes written?</legend><label><input type="radio" name="q8_2" value="0"> <span>As reply words</span></label><label><input type="radio" name="q8_2" value="1"> <span>It's left as normal text</span></label><label><input type="radio" name="q8_2" value="2"> <span>Spelled letter by letter, spaces included</span></label><label><input type="radio" name="q8_2" value="3"> <span>As world sneezes only</span></label><p class="why" hidden>Text is spelled one character at a time, and a space inside text is the space sneeze acho.</p></fieldset><fieldset data-answer="0"><legend>4. What does <code>cough</code> start?</legend><label><input type="radio" name="q8_3" value="0"> <span>A function</span></label><label><input type="radio" name="q8_3" value="1"> <span>A loop</span></label><label><input type="radio" name="q8_3" value="2"> <span>A comment</span></label><label><input type="radio" name="q8_3" value="3"> <span>A class</span></label><p class="why" hidden>cough is def, which starts a function.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+
+<h2 id="easy">12. The easy way to write ACHOO</h2>
+<p>Real ACHOO programmers almost never sneeze by hand. Here's how most ACHOO gets written:</p>
+<ol>
+  <li>Write the program in Python.</li>
+  <li>Convert it, with <b>Convert Python</b> on the website or <code>python3 achoo.py --sneezify program.py &amp;gt; program.ach</code>.</li>
+  <li>The converter adds every <code>bless you</code> and the <code>sorry everyone</code> for you, and keeps your comments as <code>sniff</code> comments.</li>
+  <li>Run it.</li>
+</ol>
+<p>To read sneezes, use the <b>Debug</b> button on the website or <code>python3 achoo.py --python program.ach</code>. Both show the Python
+hiding inside. Pointing at words on the website shows what each one means.</p>
+<p>Hand-writing is still fun for small things, and it's the best way to really learn the sneezes. Start by changing the
+text in Hello World, then try adding a second line.</p>
+
+<h2 id="errors">13. Error messages</h2>
+<p>When ACHOO is unhappy, it tells you with a SneezeError and the line number. Here's every one and how to fix it:</p>
+<div class="listview"><table><thead><tr><th>Message</th><th>What it means</th><th>How to fix it</th></tr></thead><tbody><tr><td><code>program.ach, line 1: &#x27;hello&#x27; is not a sneeze</code></td><td>A word that isn't a sneeze, a reply word or one of the manners</td><td>Check the spelling. Reply words are lowercase. Normal words are only allowed after sniff.</td></tr><tr><td><code>program.ach, line 1: 12 o&#x27;s? nobody sneezes that hard</code></td><td>A world sneeze with more than 9 o's</td><td>Count the o's again. World sneezes go up to 9.</td></tr><tr><td><code>program.ach, line 1: &#x27;kerchoooooo&#x27; doesn&#x27;t mean anything yet</code></td><td>A real sneeze spelling, but nothing is stored at that count yet</td><td>Check the count against the tables in part 5.</td></tr><tr><td><code>program.ach, line 1: &#x27;achoO&#x27; starts weakly. spelled sneezes start with a capital O</code></td><td>A spelled letter that starts with a small o</td><td>Spelled letters always start with ach then a capital O.</td></tr><tr><td><code>nobody blessed me</code></td><td>8 statements in a row without bless you</td><td>Put bless you before the line it names.</td></tr><tr><td><code>blessed too early</code></td><td>bless you after fewer than 7 statements</td><td>Move it down, or remove it.</td></tr><tr><td><code>never apologised</code></td><td>The last line isn't sorry everyone</td><td>Add sorry everyone as the last line.</td></tr><tr><td><code>that file isn&#x27;t a tissue. use .ach</code></td><td>The file doesn't end in .ach</td><td>Rename it to end in .ach.</td></tr><tr><td><code>Your program caught a TypeError. achoo.</code></td><td>The sneezes were fine, but the Python inside them has a problem</td><td>Use Debug or --python to see the Python, then fix it like normal Python.</td></tr></tbody></table></div>
+
+<h2 id="final">14. Final quiz</h2>
+<p>One last check. If you get these right, you can write ACHOO.</p>
+
+<div class="win quiz">
+  <div class="titlebar"><span class="title">Quiz 9: Everything</span></div>
+  <div class="win-body">
+    <fieldset data-answer="0"><legend>1. Which line prints the number 5?</legend><label><input type="radio" name="q9_0" value="0"> <span><code>gesundheit achooo achOOoOoO achoooo</code></span></label><label><input type="radio" name="q9_0" value="1"> <span><code>gesundheit achooo achOoO achoooo</code></span></label><label><input type="radio" name="q9_0" value="2"> <span><code>gesundheit 5</code></span></label><label><input type="radio" name="q9_0" value="3"> <span><code>tissue achooo achOOoOoO achoooo</code></span></label><p class="why" hidden>gesundheit is print, achooo and achoooo are the brackets, and the digit 5 is the character with code 53: <code>achOOoOoO</code>. achOoO would be character 5, which isn't the digit.</p></fieldset><fieldset data-answer="2"><legend>2. A program has 15 statements. How many bless you lines does it need?</legend><label><input type="radio" name="q9_1" value="0"> <span>0</span></label><label><input type="radio" name="q9_1" value="1"> <span>3</span></label><label><input type="radio" name="q9_1" value="2"> <span>2</span></label><label><input type="radio" name="q9_1" value="3"> <span>1</span></label><p class="why" hidden>One after statement 7 and one after statement 14. Statement 15 comes after the second blessing.</p></fieldset><fieldset data-answer="0"><legend>3. What is <code>achOoooooO</code>?</legend><label><input type="radio" name="q9_2" value="0"> <span><code>A</code></span></label><label><input type="radio" name="q9_2" value="1"> <span><code>1</code></span></label><label><input type="radio" name="q9_2" value="2"> <span><code>(</code></span></label><label><input type="radio" name="q9_2" value="3"> <span><code>a</code></span></label><p class="why" hidden>1000001 is 64 + 1 = 65, the capital A.</p></fieldset><fieldset data-answer="3"><legend>4. What does <code>atchoo</code> mean?</legend><label><input type="radio" name="q9_3" value="0"> <span><code>if</code></span></label><label><input type="radio" name="q9_3" value="1"> <span><code>is</code></span></label><label><input type="radio" name="q9_3" value="2"> <span><code>int</code></span></label><label><input type="radio" name="q9_3" value="3"> <span><code>in</code></span></label><p class="why" hidden><code>atchoo</code> is in (atchoo group, 2 o's). <code>atchoooooooo</code> is is and <code>kercho</code> is int.</p></fieldset><fieldset data-answer="1"><legend>5. What's the easiest way to get a big ACHOO program right?</legend><label><input type="radio" name="q9_4" value="0"> <span>Use only reply words</span></label><label><input type="radio" name="q9_4" value="1"> <span>Write it in Python and convert it</span></label><label><input type="radio" name="q9_4" value="2"> <span>Skip the blessings</span></label><label><input type="radio" name="q9_4" value="3"> <span>Count every o by hand</span></label><p class="why" hidden>The converter spells everything and puts every blessing in the right place.</p></fieldset>
+    <div class="quiz-bar"><button class="check default">Check answers</button><span class="score"></span></div>
+  </div>
+</div>
+<p class="center"><b>sorry everyone</b></p>
+</div></div>
+  </div>
+</main>
+
+<footer>
+  <p><b>sorry everyone</b></p>
+</footer>
+
+<script>
+document.querySelectorAll(".quiz").forEach((quiz) => {
+  quiz.querySelector(".check").addEventListener("click", () => {
+    const questions = [...quiz.querySelectorAll("fieldset")];
+    let right = 0;
+    questions.forEach((question) => {
+      const answer = question.dataset.answer;
+      const picked = question.querySelector("input:checked");
+      question.querySelectorAll("label").forEach((label) => label.classList.remove("right", "wrong"));
+      if (!picked) return;
+      const correct = picked.value === answer;
+      if (correct) right++;
+      picked.closest("label").classList.add(correct ? "right" : "wrong");
+      if (!correct) question.querySelector(`input[value="${answer}"]`).closest("label").classList.add("right");
+      question.querySelector(".why").hidden = false;
+    });
+    const answered = questions.filter((question) => question.querySelector("input:checked")).length;
+    const score = quiz.querySelector(".score");
+    if (answered < questions.length) score.textContent = `${questions.length - answered} left to answer. ${right} of ${answered} right so far.`;
+    else if (right === questions.length) score.textContent = `${right} of ${questions.length}. Gesundheit, you got them all!`;
+    else score.textContent = `${right} of ${questions.length} right. The green ones show the answers.`;
+  });
+});
+
+const tocLinks = [...document.querySelectorAll("#toc a")];
+const headings = tocLinks.map((link) => document.getElementById(link.hash.slice(1)));
+function markSection() {
+  let current = headings[0];
+  headings.forEach((heading) => {
+    if (heading.getBoundingClientRect().top < 120) current = heading;
+  });
+  tocLinks.forEach((link) => link.classList.toggle("here", link.hash.slice(1) === current.id));
+}
+window.addEventListener("scroll", markSection, { passive: true });
+markSection();
+</script>
+</body>
+</html>
