@@ -115,12 +115,25 @@
 
   .editor-wrap { background: #fff; padding: 4px; }
   .editor { position: relative; height: 300px; }
-  .editor pre, .editor textarea {
+  .editor pre, .editor textarea, .editor .caret-mirror {
     position: absolute; inset: 0; margin: 0; padding: 4px 6px; border: 0; box-shadow: none;
     font: 15px/1.9 var(--mono); white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
     overflow-y: auto; overflow-x: hidden; tab-size: 4; letter-spacing: 0;
   }
   .editor pre { color: #000; pointer-events: none; }
+  .editor .caret-mirror { visibility: hidden; pointer-events: none; overflow: hidden; }
+  .editor-wrap { position: relative; }
+  .suggest {
+    position: absolute; z-index: 30; min-width: 240px; max-width: 360px; max-height: 230px; overflow-y: auto;
+    background: #fff; border: 1px solid #000; box-shadow: 2px 2px 0 rgba(0, 0, 0, .35); padding: 2px 0;
+  }
+  .suggest[hidden] { display: none; }
+  .suggestion { display: flex; flex-direction: column; padding: 3px 8px; cursor: pointer; }
+  .suggestion-word { font: 14px var(--mono); align-self: flex-start; padding: 0 3px; }
+  .suggestion-hint { font-size: 11px; color: #555; margin-top: 1px; }
+  .suggestion.picked { background: var(--title1); }
+  .suggestion.picked .suggestion-word { background: transparent; color: #fff; }
+  .suggestion.picked .suggestion-hint { color: #dcdcff; }
   .editor textarea { background: transparent; color: transparent; caret-color: #000; resize: none; }
   .editor textarea::selection { background: rgba(0, 0, 128, .35); color: transparent; }
   .t-piece { background: var(--h-piece); }
@@ -217,7 +230,7 @@
     .tab.active { padding: 6px 8px 4px 10px; }
     .conv-grid { grid-template-columns: 1fr; }
     .editor { height: 240px; }
-    .editor pre, .editor textarea { font-size: 14px; }
+    .editor pre, .editor textarea, .editor .caret-mirror { font-size: 14px; }
     textarea.plain { height: 220px; }
     .legend div { grid-template-columns: 1fr; gap: 2px; }
     .page { padding: 4px 14px 14px; }
@@ -305,9 +318,11 @@
       </div>
       <div class="editor-wrap">
         <div class="editor">
+          <div class="caret-mirror" id="caretMirror" aria-hidden="true"></div>
           <pre id="hl" aria-hidden="true"></pre>
           <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="ACHOO program"></textarea>
         </div>
+        <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
       </div>
       <div class="toolbar">
         <div class="group">
@@ -1568,11 +1583,11 @@ function describe(word, kind) {
     const code = parseInt(bits, 2);
     return `${word} = ${bits} in binary = character ${code} = ${showPiece(String.fromCodePoint(code))}`;
   }
-  if (kind === "t-reply") return `${word}: reply word for ${showPiece(MEANINGS.get(word))}`;
+  if (kind === "t-reply") return `${word}: reply word for ${HINTS[MEANINGS.get(word)] || showPiece(MEANINGS.get(word))}`;
   if (kind === "t-piece") {
     const stem = STEMS.filter((candidate) => word.startsWith(candidate)).sort((a, b) => b.length - a.length)[0];
     const stretch = word.length - stem.length;
-    return `${word}: ${stem}oo group, ${stretch} o${stretch === 1 ? "" : "'s"} = ${showPiece(MEANINGS.get(word))}`;
+    return `${word}: ${stem}oo group, ${stretch} o${stretch === 1 ? "" : "'s"} = ${HINTS[MEANINGS.get(word)] || showPiece(MEANINGS.get(word))}`;
   }
   return `${word} is not a sneeze. The program will crash here.`;
 }
@@ -2161,6 +2176,238 @@ window.addEventListener("beforeunload", () => {
   clearTimeout(rememberTimer);
   writeStorage(SAVED_KEY, JSON.stringify({ name: fileName, code: $("code").value, unsaved }));
 });
+
+const HINTS = {
+  " ": "a space",
+  "    ": "4 spaces, to indent a line",
+  "(": "( opening bracket",
+  ")": ") closing bracket",
+  ".": ". dot, to use something inside something",
+  ",": ", comma, between items",
+  ":": ": colon, ends if, for, def and class lines",
+  "=": "= stores a value in a name",
+  "\"": "\" double quote, starts or ends text",
+  "'": "' single quote, starts or ends text",
+  "self": "self, the object a method belongs to",
+  "def": "def, makes a function",
+  "return": "return, hands back a function's answer",
+  "if": "if, only runs the lines below when something is true",
+  "else": "else, runs when the if wasn't true",
+  "elif": "elif, another check after an if",
+  "for": "for, repeats for every item",
+  "in": "in, used with for, or checks if something is inside",
+  "while": "while, repeats as long as something is true",
+  "import": "import, loads a module",
+  "from": "from, picks parts out of a module",
+  "class": "class, makes a new kind of object",
+  "print": "print, shows something on the screen",
+  "__init__": "__init__, sets up a new object",
+  "None": "None, nothing",
+  "True": "True",
+  "False": "False",
+  "and": "and, both have to be true",
+  "or": "or, at least one has to be true",
+  "not": "not, flips true and false",
+  "is": "is, checks if two things are the same object",
+  "try": "try, runs code that might fail",
+  "except": "except, runs when the try failed",
+  "finally": "finally, always runs after a try",
+  "with": "with, opens something and closes it after",
+  "as": "as, gives something a name",
+  "lambda": "lambda, a tiny one-line function",
+  "yield": "yield, hands out values one at a time",
+  "pass": "pass, does nothing",
+  "break": "break, leaves a loop early",
+  "continue": "continue, skips to the next loop round",
+  "raise": "raise, causes an error on purpose",
+  "global": "global, uses a name from outside the function",
+  "nonlocal": "nonlocal, uses a name from the function around this one",
+  "del": "del, deletes something",
+  "assert": "assert, crashes if something isn't true",
+  "async": "async, makes a function that can wait",
+  "await": "await, waits for an async function",
+  "[": "[ opening square bracket, starts a list",
+  "]": "] closing square bracket, ends a list",
+  "{": "{ opening curly bracket, starts a dictionary",
+  "}": "} closing curly bracket, ends a dictionary",
+  "+": "+ plus",
+  "-": "- minus",
+  "*": "* times",
+  "/": "/ divide",
+  "%": "% remainder after dividing",
+  "==": "== is equal to",
+  "!=": "!= is not equal to",
+  "<": "< is less than",
+  ">": "> is more than",
+  "<=": "<= is less than or equal to",
+  ">=": ">= is more than or equal to",
+  "+=": "+= adds to a name",
+  "-=": "-= takes away from a name",
+  "->": "-> shows what a function returns",
+  "**": "** to the power of",
+  "//": "// divide and round down",
+  "#": "# the hash symbol",
+  "@": "@ starts a decorator",
+  "_": "_ underscore",
+  "__name__": "__name__, the module's name",
+  "__main__": "__main__, the name of the file you ran",
+  "range": "range, a run of numbers",
+  "len": "len, how many items something has",
+  "input": "input, asks the user to type something",
+  "str": "str, turns something into text",
+  "int": "int, turns something into a whole number",
+  "\\": "\\ backslash",
+  "match": "match, checks a value against patterns",
+  "case": "case, one pattern inside a match",
+  "f": "f, put before quotes to make an f-string",
+};
+const MANNERS = [
+  { word: "bless you", hint: "needed after every 7 statements", kind: "t-bless" },
+  { word: "sorry everyone", hint: "the last line of every program", kind: "t-sorry" },
+  { word: "sniff", hint: "starts a comment, normal words can follow", kind: "t-comment" },
+];
+const SUGGESTIONS = [
+  ...SNEEZE_TABLE.filter(([, , reply]) => reply).map(([word, piece]) => ({ word, piece, hint: HINTS[piece], kind: "t-reply" })),
+  ...SNEEZE_TABLE.filter(([, , reply]) => !reply).map(([word, piece]) => ({ word, piece, hint: HINTS[piece], kind: "t-piece" })),
+  ...MANNERS,
+];
+const PIECE_SUGGESTION = new Map(SUGGESTIONS.filter((entry) => entry.piece).map((entry) => [entry.piece, entry]));
+const MAX_SUGGESTIONS = 40;
+
+function characterHint(character) {
+  if (/[a-z]/.test(character)) return `the letter ${character}`;
+  if (/[A-Z]/.test(character)) return `the capital letter ${character}`;
+  if (/[0-9]/.test(character)) return `the digit ${character}`;
+  return `the symbol ${character}`;
+}
+function suggestionsFor(prefix) {
+  const found = [];
+  const seen = new Set();
+  const add = (entry) => {
+    if (!seen.has(entry.word)) {
+      seen.add(entry.word);
+      found.push(entry);
+    }
+  };
+  const exact = SUGGESTIONS.find((entry) => entry.word === prefix);
+  if (exact) add(exact);
+  if (PIECE_SUGGESTION.has(prefix)) add(PIECE_SUGGESTION.get(prefix));
+  SUGGESTIONS.filter((entry) => entry.word.startsWith(prefix)).forEach(add);
+  if ([...prefix].length === 1 && !/\s/.test(prefix)) {
+    add({ word: spelled(prefix.codePointAt(0)), hint: characterHint(prefix), kind: "t-letter" });
+  }
+  return found.slice(0, MAX_SUGGESTIONS);
+}
+
+let suggestionList = [];
+let suggestionIndex = 0;
+let suggestionStart = 0;
+
+function caretPoint() {
+  const code = $("code");
+  const mirror = $("caretMirror");
+  mirror.textContent = code.value.slice(0, code.selectionStart);
+  const marker = document.createElement("span");
+  marker.textContent = "​";
+  mirror.appendChild(marker);
+  return { left: marker.offsetLeft, top: marker.offsetTop - code.scrollTop + marker.offsetHeight };
+}
+function hideSuggestions() {
+  $("suggest").hidden = true;
+  suggestionList = [];
+}
+function renderSuggestions() {
+  const box = $("suggest");
+  box.replaceChildren(...suggestionList.map((entry, index) => {
+    const item = document.createElement("div");
+    item.className = "suggestion" + (index === suggestionIndex ? " picked" : "");
+    item.setAttribute("role", "option");
+    const title = document.createElement("span");
+    title.className = "suggestion-word " + entry.kind;
+    title.textContent = entry.word;
+    const hint = document.createElement("span");
+    hint.className = "suggestion-hint";
+    hint.textContent = entry.hint;
+    item.append(title, hint);
+    item.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      suggestionIndex = index;
+      acceptSuggestion();
+    });
+    return item;
+  }));
+  const picked = box.children[suggestionIndex];
+  if (picked) picked.scrollIntoView({ block: "nearest" });
+}
+function updateSuggestions() {
+  const code = $("code");
+  const caret = code.selectionStart;
+  if (caret !== code.selectionEnd) {
+    hideSuggestions();
+    return;
+  }
+  const lineStart = code.value.lastIndexOf("\n", caret - 1) + 1;
+  const before = code.value.slice(lineStart, caret);
+  const prefix = before.slice(before.search(/\S*$/));
+  const earlierWords = before.slice(0, before.length - prefix.length).split(/\s+/);
+  if (!prefix || earlierWords.includes("sniff")) {
+    hideSuggestions();
+    return;
+  }
+  suggestionList = suggestionsFor(prefix);
+  if (!suggestionList.length) {
+    hideSuggestions();
+    return;
+  }
+  suggestionIndex = 0;
+  suggestionStart = caret - prefix.length;
+  renderSuggestions();
+  const box = $("suggest");
+  box.hidden = false;
+  const point = caretPoint();
+  const wrap = box.parentElement.getBoundingClientRect();
+  const editor = $("code").getBoundingClientRect();
+  const left = Math.min(point.left + editor.left - wrap.left, wrap.width - box.offsetWidth - 4);
+  box.style.left = Math.max(4, left) + "px";
+  box.style.top = point.top + editor.top - wrap.top + 2 + "px";
+}
+function acceptSuggestion() {
+  const entry = suggestionList[suggestionIndex];
+  if (!entry) return;
+  const code = $("code");
+  const caret = code.selectionStart;
+  const next = code.value[caret];
+  const isManners = entry.kind === "t-bless" || entry.kind === "t-sorry";
+  const spacer = isManners || (next && /\s/.test(next)) ? "" : " ";
+  code.setRangeText(entry.word + spacer, suggestionStart, caret, "end");
+  hideSuggestions();
+  highlight();
+  markUnsaved();
+  code.focus();
+}
+$("code").addEventListener("keydown", (event) => {
+  if ($("suggest").hidden) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    suggestionIndex = (suggestionIndex + step + suggestionList.length) % suggestionList.length;
+    renderSuggestions();
+  } else if (event.key === "Enter" || event.key === "Tab") {
+    event.preventDefault();
+    acceptSuggestion();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    hideSuggestions();
+  }
+});
+$("code").addEventListener("input", (event) => {
+  if (event.inputType && event.inputType.startsWith("insert") && event.data !== " ") updateSuggestions();
+  else if (event.inputType === "deleteContentBackward" && !$("suggest").hidden) updateSuggestions();
+  else hideSuggestions();
+});
+$("code").addEventListener("blur", hideSuggestions);
+$("code").addEventListener("scroll", hideSuggestions);
+$("code").addEventListener("click", hideSuggestions);
 
 buildTable();
 showMuted();
